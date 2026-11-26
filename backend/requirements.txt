@@ -1,0 +1,21 @@
+# ASHA Voice Copilot — backend (FastAPI) dependencies
+# Hackathon MVP. Python 3.12 recommended.
+
+# Web framework + server
+fastapi>=0.115,<0.116
+uvicorn[standard]>=0.32,<0.33
+python-multipart>=0.0.12        # multipart/form-data for audio upload on /api/v1/extract
+
+# Config / env
+python-dotenv>=1.0,<2.0
+pydantic>=2.9,<3.0
+pydantic-settings>=2.6,<3.0
+
+# Claude extraction (backend-only; API key never ships in the APK)
+anthropic>=0.40,<1.0
+
+# ASR — Google Cloud Speech-to-Text (backend-only)
+google-cloud-speech>=2.28,<3.0
+
+# HTTP client with explicit timeouts (connect=5s, read=15s per PRD)
+httpx>=0.27,<0.28
