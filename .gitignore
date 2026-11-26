@@ -1,0 +1,29 @@
+# gstack local state
+.gstack/
+
+# secrets
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Android
+*.apk
+*.aab
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log
