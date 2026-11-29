@@ -1,11 +1,11 @@
 from fastapi import FastAPI
 
-from .routers import connector, extraction, sync
+from .routers import auth, connector, extraction, sync
 
 
 app = FastAPI(title="ASHA Voice Copilot API")
 
-for router in (extraction.router, sync.router, connector.router):
+for router in (auth.router, extraction.router, sync.router, connector.router):
     app.include_router(router, prefix="/api/v1")
 
 
