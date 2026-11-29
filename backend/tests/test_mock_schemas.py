@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
+from backend.mock_connectors import MockConnector, SimulationStatus, simulate
+
 
 SCHEMA = json.loads(
     (Path(__file__).resolve().parents[1] / "fixtures" / "mock_schemas.json").read_text()
@@ -44,3 +46,13 @@ def test_requires_receipt_fields(field):
     receipt = EXAMPLES[0].copy()
     del receipt[field]
     assert not VALIDATOR.is_valid(receipt)
+
+
+@pytest.mark.parametrize("connector", list(MockConnector))
+@pytest.mark.parametrize("outcome", list(SimulationStatus))
+def test_adapter_returns_schema_valid_receipts(connector, outcome):
+    receipt = simulate(connector, outcome)
+    VALIDATOR.validate(receipt.model_dump(mode="json"))
+    assert receipt.connector == connector
+    assert receipt.status == outcome
+    assert receipt.request_id != simulate(connector, outcome).request_id

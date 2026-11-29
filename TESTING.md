@@ -8,3 +8,5 @@ python -m pytest -q backend/tests/test_mock_schemas.py
 ```
 
 The suite checks the Draft 2020-12 schema, validates the documented fixtures, and rejects incomplete or misleading simulation receipts. GitHub Actions runs the same suite on pull requests and pushes to `main`.
+
+The suite also calls the mock adapter for both connectors and all three simulation outcomes. It validates each emitted receipt against the schema and checks that separate calls generate different request IDs.
