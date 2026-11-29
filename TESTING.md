@@ -1,0 +1,10 @@
+# Testing
+
+Run the mock connector schema suite from the repository root with Python 3.12:
+
+```sh
+python -m pip install -r backend/requirements-schema-test.txt
+python -m pytest -q backend/tests/test_mock_schemas.py
+```
+
+The suite checks the Draft 2020-12 schema, validates the documented fixtures, and rejects incomplete or misleading simulation receipts. GitHub Actions runs the same suite on pull requests and pushes to `main`.
