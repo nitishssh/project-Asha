@@ -1,0 +1,108 @@
+{
+  "programme": "ssbsk",
+  "title": "NHM SSBSK / HBNC Newborn Home-Visit Checklist (Simulation)",
+  "schema_version": "1.0",
+  "simulation_only": true,
+  "fields": [
+    {
+      "name": "weight",
+      "label": "Newborn Weight",
+      "type": "number",
+      "unit": "kg",
+      "required": true,
+      "allow_not_assessed": false,
+      "critical": true,
+      "allowed_values": null
+    },
+    {
+      "name": "temperature",
+      "label": "Body Temperature",
+      "type": "number",
+      "unit": "C",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": null
+    },
+    {
+      "name": "feeding_difficulty",
+      "label": "Feeding Difficulty",
+      "type": "enum",
+      "unit": "",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["absent", "present", "not_assessed"]
+    },
+    {
+      "name": "umbilical_cord_status",
+      "label": "Umbilical Cord Status",
+      "type": "enum",
+      "unit": "",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["normal", "redness_or_discharge", "not_assessed"]
+    },
+    {
+      "name": "skin_color_jaundice",
+      "label": "Skin Color / Visible Jaundice",
+      "type": "enum",
+      "unit": "",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["absent", "present", "not_assessed"]
+    },
+    {
+      "name": "lethargy_or_convulsions",
+      "label": "Lethargy or Convulsions",
+      "type": "enum",
+      "unit": "",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["absent", "present", "not_assessed"]
+    },
+    {
+      "name": "date_of_visit",
+      "label": "Date of Visit",
+      "type": "date",
+      "unit": "ISO-8601",
+      "required": true,
+      "allow_not_assessed": false,
+      "critical": true,
+      "allowed_values": null
+    },
+    {
+      "name": "breathing_rate",
+      "label": "Breathing Rate",
+      "type": "number",
+      "unit": "breaths/min",
+      "required": false,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": null
+    },
+    {
+      "name": "immunization_status",
+      "label": "Birth-Dose Immunization Status",
+      "type": "enum",
+      "unit": "",
+      "required": false,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["up_to_date", "due", "not_assessed"]
+    },
+    {
+      "name": "maternal_wellbeing_notes",
+      "label": "Maternal Wellbeing Notes",
+      "type": "string",
+      "unit": "",
+      "required": false,
+      "allow_not_assessed": false,
+      "critical": false,
+      "allowed_values": null
+    }
+  ]
+}

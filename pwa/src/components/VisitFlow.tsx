@@ -12,7 +12,15 @@ import {
   VolumeX,
 } from "lucide-react";
 import { CRITICAL_FIELDS, SAMPLE_UTTERANCES } from "../data/syntheticData";
+import { getProgrammeTemplate, validateChecklist } from "../data/programmeForms";
+import { recoverFromAsrTimeout, resolveCaptureMode } from "../lib/asrFallback";
+import { buildStructuredDraft, NOT_CAPTURED_LABEL } from "../lib/draftReview";
 import { evaluateSafetyGates, extractObservations } from "../lib/extractor";
+import {
+  evaluateIdentityGate,
+  searchAssignedCaseload,
+  type IdentifierKey,
+} from "../lib/identityGate";
 import { buildManualDraft, formatCacheAge } from "../lib/offlineCache";
 import type {
   ExtractedObservation,
@@ -28,6 +36,7 @@ interface VisitFlowProps {
   isOffline: boolean;
   lastSynced: string;
   onBack: () => void;
+  onSwitchToAnmInbox?: () => void;
   onSwitchVisit: (visit: HouseholdVisit) => void;
   onSaveDraft: (visitId: string, state: LocalVisitState) => void;
   onDeferVisit: (visitId: string, note: string) => void;
@@ -69,6 +78,7 @@ export function VisitFlow({
   isOffline,
   lastSynced,
   onBack,
+  onSwitchToAnmInbox,
   onSwitchVisit,
   onSaveDraft,
   onDeferVisit,
@@ -76,6 +86,12 @@ export function VisitFlow({
 }: VisitFlowProps) {
   const [identityConfirmed, setIdentityConfirmed] = useState<boolean>(
     initialState?.identity_confirmed ?? false
+  );
+  const [checkedIdentifiers, setCheckedIdentifiers] = useState<Set<IdentifierKey>>(
+    () =>
+      initialState?.identity_confirmed
+        ? new Set<IdentifierKey>(["patient_name", "age_display", "household_id"])
+        : new Set<IdentifierKey>()
   );
   const [showMismatchModal, setShowMismatchModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -92,8 +108,11 @@ export function VisitFlow({
   const [ttsStatus, setTtsStatus] = useState<string | null>(null);
 
   const [createReferral, setCreateReferral] = useState(false);
+  const [explicitReferralApproval, setExplicitReferralApproval] = useState(false);
   const [referralSummary, setReferralSummary] = useState("");
   const [manualFields, setManualFields] = useState<Record<string, string>>({});
+  const [forceTypedFallback, setForceTypedFallback] = useState(false);
+  const [asrGateNotice, setAsrGateNotice] = useState<string | null>(null);
   const [submitResult, setSubmitResult] = useState<{
     receiptMessage: string;
     queuedOffline: boolean;
@@ -228,13 +247,35 @@ export function VisitFlow({
     setSubmitResult(res);
   };
 
-  const filteredAssigned = allVisits.filter(
-    (v) =>
-      v.id !== visit.id &&
-      (v.patient_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        v.patient_ref.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        v.household_id.toLowerCase().includes(searchQuery.toLowerCase()))
+  const identityCheck = useMemo(
+    () => evaluateIdentityGate(visit, checkedIdentifiers, allVisits),
+    [visit, checkedIdentifiers, allVisits]
   );
+
+  const toggleIdentifier = (key: IdentifierKey) => {
+    const next = new Set(checkedIdentifiers);
+    if (next.has(key)) {
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
+    setCheckedIdentifiers(next);
+    const check = evaluateIdentityGate(visit, next, allVisits);
+    setIdentityConfirmed(check.verified);
+    onSaveDraft(visit.id, {
+      visit_id: visit.id,
+      status: draft ? "draft" : "due",
+      identity_confirmed: check.verified,
+      draft,
+      updated_at: new Date().toISOString(),
+    });
+  };
+
+  const filteredAssigned = searchAssignedCaseload(
+    allVisits,
+    visit.assigned_to,
+    searchQuery
+  ).filter((v) => v.id !== visit.id);
 
   return (
     <section className="space-y-4">
@@ -248,7 +289,7 @@ export function VisitFlow({
 
       {/* Safety Gate 1: Identity Confirmation Bar */}
       <div
-        className={`rounded-xl border p-4 shadow-sm ${
+        className={`rounded-xl border p-4 shadow-sm space-y-3 ${
           identityConfirmed
             ? "border-emerald-300 bg-emerald-50"
             : "border-amber-300 bg-amber-50"
@@ -270,10 +311,15 @@ export function VisitFlow({
             {!identityConfirmed ? (
               <button
                 type="button"
-                onClick={handleConfirmIdentity}
+                onClick={() => {
+                  setCheckedIdentifiers(
+                    new Set<IdentifierKey>(["patient_name", "age_display", "household_id"])
+                  );
+                  handleConfirmIdentity();
+                }}
                 className="min-h-[48px] rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800"
               >
-                Confirm Identity
+                Confirm ≥2 Identifiers
               </button>
             ) : (
               <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white">
@@ -285,10 +331,48 @@ export function VisitFlow({
               onClick={() => setShowMismatchModal(true)}
               className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
             >
-              Mismatch?
+              Mismatch / Ambiguity?
             </button>
           </div>
         </div>
+
+        {/* Individual Identifier Verification Chips */}
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ["patient_name", `Name: ${visit.patient_name}`],
+              ["age_display", `Age: ${visit.age_display}`],
+              ["household_id", `Household: ${visit.household_id}`],
+            ] as Array<[IdentifierKey, string]>
+          ).map(([key, label]) => {
+            const checked = checkedIdentifiers.has(key);
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggleIdentifier(key)}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  checked
+                    ? "border-emerald-600 bg-emerald-100 text-emerald-950"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                {checked ? "✓ " : ""}
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {!identityConfirmed && (
+          <p
+            className={`text-xs font-semibold ${
+              identityCheck.ambiguousNameMatch ? "text-rose-800" : "text-amber-900"
+            }`}
+          >
+            {identityCheck.message}
+          </p>
+        )}
       </div>
 
       {/* 3-Option Identity Mismatch Resolution Modal */}
@@ -599,13 +683,54 @@ export function VisitFlow({
             </select>
           </div>
 
+          {/* ASR Quality Gate (WER > 15% Demo Toggle + Timeout Recovery) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+            <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-slate-800">
+              <input
+                type="checkbox"
+                checked={forceTypedFallback}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setForceTypedFallback(checked);
+                  const res = resolveCaptureMode({
+                    wer: checked ? 0.2 : 0.05,
+                    forceTypedFallback: checked,
+                    isOffline,
+                    speechSupported: Boolean(getSpeechRecognitionConstructor()),
+                  });
+                  setAsrGateNotice(checked ? res.reason : null);
+                }}
+                className="h-3.5 w-3.5"
+              />
+              Simulate WER &gt; 15% (Typed Fallback)
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setForceTypedFallback(true);
+                const recovered = recoverFromAsrTimeout(manualFields);
+                setManualFields(recovered.preservedFields);
+                setAsrGateNotice(recovered.notice);
+              }}
+              className="rounded border border-amber-300 bg-amber-50 px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              Simulate ASR Timeout
+            </button>
+          </div>
+
+          {asrGateNotice && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">
+              {asrGateNotice}
+            </p>
+          )}
+
           <div className="flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
-              disabled={!identityConfirmed}
+              disabled={!identityConfirmed || forceTypedFallback}
               onClick={handleTogglePushToTalk}
               className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition ${
-                !identityConfirmed
+                !identityConfirmed || forceTypedFallback
                   ? "cursor-not-allowed bg-slate-300 text-slate-600"
                   : isListening
                   ? "bg-rose-600 hover:bg-rose-700"
@@ -613,7 +738,11 @@ export function VisitFlow({
               }`}
             >
               {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-              {isListening ? "Stop Recording" : "Push to Talk"}
+              {forceTypedFallback
+                ? "Voice Disabled (WER > 15%)"
+                : isListening
+                ? "Stop Recording"
+                : "Push to Talk"}
             </button>
 
             <input
@@ -671,38 +800,66 @@ export function VisitFlow({
       {/* Structured Draft Review & TTS Readback */}
       {draft && (
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Structured Draft Review (Schema v{draft.schema_version})
-              </h3>
-              <p className="text-xs text-slate-600">
-                Utterance: <span className="italic">&ldquo;{draft.utterance_excerpt}&rdquo;</span>
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSilentMode((prev) => !prev)}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
-                  silentMode
-                    ? "border-amber-400 bg-amber-50 text-amber-900"
-                    : "border-slate-300 bg-white text-slate-700"
-                }`}
-              >
-                {silentMode ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                {silentMode ? "Silent Mode: ON" : "Silent Mode: OFF"}
-              </button>
-              <button
-                type="button"
-                onClick={handleReadbackTts}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800"
-              >
-                <Volume2 className="h-4 w-4" />
-                Read Critical Fields (TTS)
-              </button>
-            </div>
-          </div>
+          {(() => {
+            const structured = buildStructuredDraft(
+              visit.patient_ref,
+              visit.programme,
+              draft.utterance_excerpt,
+              draft.observations
+            );
+            return (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-bold text-slate-900">
+                      Structured Draft Review (Schema v{draft.schema_version})
+                    </h3>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                        structured.reviewStatus === "ready_to_submit"
+                          ? "bg-emerald-100 text-emerald-900"
+                          : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {structured.reviewStatus === "ready_to_submit"
+                        ? "Ready to Submit"
+                        : "Needs Review"}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSilentMode((prev) => !prev)}
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                        silentMode
+                          ? "border-amber-400 bg-amber-50 text-amber-900"
+                          : "border-slate-300 bg-white text-slate-700"
+                      }`}
+                    >
+                      {silentMode ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                      {silentMode ? "Silent Mode: ON" : "Silent Mode: OFF"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleReadbackTts}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800"
+                    >
+                      <Volume2 className="h-4 w-4" />
+                      Read Critical Fields (TTS)
+                    </button>
+                  </div>
+                </div>
+
+                {/* Highlighted Original Utterance Excerpt */}
+                <div className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs text-teal-950">
+                  <span className="font-bold uppercase tracking-wide text-teal-800">
+                    Original Utterance Excerpt:
+                  </span>{" "}
+                  <span className="italic">&ldquo;{draft.utterance_excerpt}&rdquo;</span>
+                </div>
+              </>
+            );
+          })()}
 
           {ttsStatus && <p className="text-xs text-indigo-800">{ttsStatus}</p>}
 
@@ -710,7 +867,8 @@ export function VisitFlow({
           <div className="space-y-2">
             {draft.observations.length === 0 ? (
               <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-                No structured fields recognized. Try editing the utterance or using a sample chip.
+                No structured fields recognized. Missing fields remain marked{" "}
+                <strong>{NOT_CAPTURED_LABEL}</strong>.
               </p>
             ) : (
               draft.observations.map((obs, idx) => (
@@ -733,14 +891,21 @@ export function VisitFlow({
                       onChange={(e) =>
                         handleObservationChange(idx, {
                           value: e.target.value,
+                          source: "edited",
                           needs_confirmation: true,
                         })
                       }
                       className="w-28 rounded border border-slate-300 bg-white px-2 py-1 text-sm font-semibold"
                     />
                     {obs.unit && <span className="text-xs text-slate-600">{obs.unit}</span>}
-                    <span className="rounded bg-white px-2 py-0.5 text-[11px] text-slate-600">
-                      {obs.source}
+                    <span
+                      className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                        obs.source === "edited"
+                          ? "bg-indigo-100 text-indigo-900"
+                          : "bg-white text-slate-600"
+                      }`}
+                    >
+                      {obs.source === "edited" ? "Edited" : obs.source}
                     </span>
                   </div>
 
@@ -783,30 +948,203 @@ export function VisitFlow({
             </div>
           )}
 
+          {/* Structured Programme Checklist (Required vs Optional + Not Assessed) */}
+          {(() => {
+            const template = getProgrammeTemplate(visit.programme);
+            const obsByField = new Map(draft.observations.map((o) => [o.field, o]));
+            const checklistStatus = validateChecklist(
+              visit.programme,
+              draft.observations.map((o) => ({
+                field: o.field,
+                value: o.value,
+                confirmed: !o.needs_confirmation,
+              }))
+            );
+            const setFieldValue = (fieldName: string, unit: string, value: string, confirmed: boolean) => {
+              const existingIdx = draft.observations.findIndex((o) => o.field === fieldName);
+              const nextObs = [...draft.observations];
+              if (existingIdx >= 0) {
+                nextObs[existingIdx] = {
+                  ...nextObs[existingIdx],
+                  value,
+                  needs_confirmation: !confirmed,
+                };
+              } else {
+                nextObs.push({
+                  field: fieldName,
+                  value,
+                  unit,
+                  source: "manual",
+                  needs_confirmation: !confirmed,
+                });
+              }
+              const nextDraft: ExtractionDraft = {
+                ...draft,
+                observations: nextObs,
+                missing_required_fields: draft.missing_required_fields.filter((f) => f !== fieldName),
+                review_status: nextObs.some((o) => o.needs_confirmation)
+                  ? "needs_review"
+                  : "ready_to_submit",
+              };
+              setDraft(nextDraft);
+              onSaveDraft(visit.id, {
+                visit_id: visit.id,
+                status: "draft",
+                identity_confirmed: identityConfirmed,
+                draft: nextDraft,
+                updated_at: new Date().toISOString(),
+              });
+            };
+
+            const requiredSpecs = template.fields.filter((f) => f.required);
+            const optionalSpecs = template.fields.filter((f) => !f.required);
+
+            return (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold uppercase text-slate-700">
+                    {template.title} (v{template.schema_version})
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      checklistStatus.validForSubmission
+                        ? "bg-emerald-100 text-emerald-900"
+                        : "bg-amber-100 text-amber-900"
+                    }`}
+                  >
+                    {checklistStatus.validForSubmission
+                      ? "Checklist Complete"
+                      : `${checklistStatus.missingRequiredFields.length} required missing`}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-[11px] font-bold uppercase text-slate-600">
+                    Required Fields ({requiredSpecs.length})
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {requiredSpecs.map((spec) => {
+                      const obs = obsByField.get(spec.name);
+                      return (
+                        <div
+                          key={spec.name}
+                          className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-semibold text-slate-900">
+                              {spec.label} {spec.unit ? `(${spec.unit})` : ""}
+                            </span>
+                            {spec.critical && (
+                              <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-900">
+                                Critical
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span className="font-mono text-slate-700">
+                              {obs ? obs.value : "Not captured"}
+                            </span>
+                            {spec.allow_not_assessed && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFieldValue(spec.name, spec.unit, "not_assessed", true)
+                                }
+                                className="rounded border border-slate-300 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                              >
+                                Not assessed
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-[11px] font-bold uppercase text-slate-600">
+                    Optional Fields ({optionalSpecs.length})
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {optionalSpecs.map((spec) => {
+                      const obs = obsByField.get(spec.name);
+                      return (
+                        <div
+                          key={spec.name}
+                          className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs flex items-center justify-between gap-2"
+                        >
+                          <div>
+                            <span className="font-semibold text-slate-800">{spec.label}</span>
+                            {spec.critical && (
+                              <span className="ml-1.5 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-900">
+                                Critical
+                              </span>
+                            )}
+                            <div className="font-mono text-slate-600">
+                              {obs ? obs.value : "Not captured"}
+                            </div>
+                          </div>
+                          {spec.allow_not_assessed && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFieldValue(spec.name, spec.unit, "not_assessed", true)
+                              }
+                              className="shrink-0 rounded border border-slate-300 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                            >
+                              Not assessed
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Optional Referral */}
           <div className="rounded-lg border border-slate-200 p-3 space-y-2">
             <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
               <input
                 type="checkbox"
                 checked={createReferral}
-                onChange={(e) => setCreateReferral(e.target.checked)}
+                onChange={(e) => {
+                  setCreateReferral(e.target.checked);
+                  if (!e.target.checked) setExplicitReferralApproval(false);
+                }}
                 className="h-4 w-4"
               />
               Prepare Referral for ANM / CHO Inbox (Simulation)
             </label>
             {createReferral && (
-              <input
-                type="text"
-                value={referralSummary}
-                onChange={(e) => setReferralSummary(e.target.value)}
-                placeholder="Brief referral handover note (no autonomous diagnosis)..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+              <div className="space-y-2 pt-1">
+                <input
+                  type="text"
+                  value={referralSummary}
+                  onChange={(e) => setReferralSummary(e.target.value)}
+                  placeholder="Brief referral handover note (no autonomous diagnosis)..."
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 text-xs font-semibold text-amber-950">
+                  <input
+                    type="checkbox"
+                    checked={explicitReferralApproval}
+                    onChange={(e) => setExplicitReferralApproval(e.target.checked)}
+                    className="mt-0.5 h-4 w-4"
+                  />
+                  <span>
+                    I have reviewed these observations and approve sending this simulated referral to ANM
+                  </span>
+                </label>
+              </div>
             )}
           </div>
 
           {/* Safety Gate 2 Status + Submit */}
-          {!safetyGate.canSubmit && (
+          {(!safetyGate.canSubmit || (createReferral && !explicitReferralApproval)) && (
             <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
@@ -815,6 +1153,11 @@ export function VisitFlow({
                   {safetyGate.reasons.map((r) => (
                     <li key={r}>{r}</li>
                   ))}
+                  {createReferral && !explicitReferralApproval && (
+                    <li>
+                      Explicitly approve sending the referral to ANM before submitting.
+                    </li>
+                  )}
                 </ul>
               </div>
             </div>
@@ -822,7 +1165,7 @@ export function VisitFlow({
 
           <button
             type="button"
-            disabled={!safetyGate.canSubmit}
+            disabled={!safetyGate.canSubmit || (createReferral && !explicitReferralApproval)}
             onClick={handleSubmit}
             className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
           >
@@ -832,7 +1175,7 @@ export function VisitFlow({
 
           {submitResult && (
             <div
-              className={`rounded-xl border p-4 text-sm ${
+              className={`rounded-xl border p-4 text-sm space-y-2 ${
                 submitResult.queuedOffline
                   ? "border-amber-300 bg-amber-50 text-amber-950"
                   : "border-emerald-300 bg-emerald-50 text-emerald-950"
@@ -842,6 +1185,22 @@ export function VisitFlow({
                 <AlertTriangle className="h-4 w-4" />
                 {submitResult.receiptMessage}
               </div>
+              {createReferral && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-white p-3 text-xs text-slate-800">
+                  <span className="font-bold text-amber-900">
+                    SIMULATION ONLY Referral Queued (Pending ANM Ack)
+                  </span>
+                  {onSwitchToAnmInbox && (
+                    <button
+                      type="button"
+                      onClick={onSwitchToAnmInbox}
+                      className="rounded-lg bg-indigo-700 px-3 py-1.5 font-bold text-white hover:bg-indigo-800"
+                    >
+                      Switch to ANM Inbox Persona →
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

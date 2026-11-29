@@ -3,9 +3,15 @@ import { Wifi, WifiOff } from "lucide-react";
 import { AnmInbox } from "./components/AnmInbox";
 import { DayPlan } from "./components/DayPlan";
 import { DaySummary } from "./components/DaySummary";
+import { DemoEntry } from "./components/DemoEntry";
 import { SupervisorView } from "./components/SupervisorView";
 import { VisitFlow } from "./components/VisitFlow";
 import { PERSONAS, SYNTHETIC_HOUSEHOLDS } from "./data/syntheticData";
+import {
+  createInitialNavState,
+  openVoiceCapture,
+  selectDemoPersona,
+} from "./lib/personaNavigation";
 import {
   buildIdempotencyKey,
   generateUuidV4,
@@ -17,8 +23,8 @@ import {
   saveReferrals,
   saveSyncJobs,
   saveVisitStates,
-  updateReferralStatus,
 } from "./lib/storage";
+import { transitionReferral } from "./lib/referralWorkflow";
 import { enqueueOfflineJob } from "./lib/offlineCache";
 import type {
   ExtractionDraft,
@@ -31,6 +37,7 @@ import type {
 } from "./types/asha";
 
 export function App() {
+  const [navState, setNavState] = useState(() => createInitialNavState());
   const [persona, setPersona] = useState<PersonaId>("demo_rural_1");
   const [ashaTab, setAshaTab] = useState<"day_plan" | "day_summary">("day_plan");
   const [activeVisit, setActiveVisit] = useState<HouseholdVisit | null>(null);
@@ -71,6 +78,7 @@ export function App() {
     setPersona(next);
     setActiveVisit(null);
     setAshaTab("day_plan");
+    setNavState(selectDemoPersona(next));
   };
 
   const handleSaveDraft = (visitId: string, state: LocalVisitState) => {
@@ -154,9 +162,21 @@ export function App() {
         patient_name: visit.patient_name,
         programme: visit.programme,
         from_worker: visit.assigned_to,
-        recipient: "ANM / CHO Inbox",
+        recipient: "demo_anm_1",
         summary: referralSummary,
+        reviewed_observations: draft.observations,
         status: "pending_ack",
+        status_history: [
+          {
+            from_status: null,
+            to_status: "pending_ack",
+            actor_id: visit.assigned_to,
+            actor_role: "asha",
+            note: "Explicitly approved by ASHA; queued in simulated ANM inbox.",
+            timestamp_utc: nowIso,
+          },
+        ],
+        receipt_id: receiptId,
         simulation_only: true,
         created_at: nowIso,
         updated_at: nowIso,
@@ -188,9 +208,19 @@ export function App() {
     saveLastSynced(nowIso);
   };
 
-  const handleUpdateReferral = (id: ReferralStatus extends never ? never : string, status: ReferralStatus) => {
-    const updated = updateReferralStatus(id, status);
+  const handleTransitionReferral = (
+    referralId: string,
+    newStatus: ReferralStatus,
+    note?: string,
+    outcomeNote?: string
+  ) => {
+    const updated = referrals.map((r) =>
+      r.id === referralId
+        ? transitionReferral(r, newStatus, "demo_anm_1", note, outcomeNote)
+        : r
+    );
     setReferrals(updated);
+    saveReferrals(updated);
   };
 
   return (
@@ -213,6 +243,18 @@ export function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {navState.screen !== "demo_entry" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveVisit(null);
+                  setNavState(createInitialNavState());
+                }}
+                className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              >
+                Switch Persona
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSimulateOffline((prev) => !prev)}
@@ -231,7 +273,7 @@ export function App() {
         {/* 4-Persona Switcher */}
         <div className="mx-auto flex max-w-4xl gap-2 overflow-x-auto px-4 pb-3">
           {PERSONAS.map((p) => {
-            const active = persona === p.id;
+            const active = navState.screen !== "demo_entry" && persona === p.id;
             return (
               <button
                 key={p.id}
@@ -259,74 +301,94 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-4xl px-4 pt-5">
-        {(persona === "demo_rural_1" || persona === "demo_urban_1") && (
-          <div className="space-y-4">
-            {!activeVisit && (
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAshaTab("day_plan")}
-                  className={`min-h-[44px] rounded-xl px-4 text-sm font-bold ${
-                    ashaTab === "day_plan"
-                      ? "bg-slate-900 text-white"
-                      : "border border-slate-300 bg-white text-slate-700"
-                  }`}
-                >
-                  Day Plan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAshaTab("day_summary")}
-                  className={`min-h-[44px] rounded-xl px-4 text-sm font-bold ${
-                    ashaTab === "day_summary"
-                      ? "bg-slate-900 text-white"
-                      : "border border-slate-300 bg-white text-slate-700"
-                  }`}
-                >
-                  Evening Summary
-                </button>
+        {navState.screen === "demo_entry" ? (
+          <DemoEntry onSelectPersona={handlePersonaChange} />
+        ) : (
+          <>
+            {(persona === "demo_rural_1" || persona === "demo_urban_1") && (
+              <div className="space-y-4">
+                {!activeVisit && (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAshaTab("day_plan")}
+                      className={`min-h-[44px] rounded-xl px-4 text-sm font-bold ${
+                        ashaTab === "day_plan"
+                          ? "bg-slate-900 text-white"
+                          : "border border-slate-300 bg-white text-slate-700"
+                      }`}
+                    >
+                      Day Plan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAshaTab("day_summary")}
+                      className={`min-h-[44px] rounded-xl px-4 text-sm font-bold ${
+                        ashaTab === "day_summary"
+                          ? "bg-slate-900 text-white"
+                          : "border border-slate-300 bg-white text-slate-700"
+                      }`}
+                    >
+                      Evening Summary
+                    </button>
+                  </div>
+                )}
+
+                {activeVisit ? (
+                  <VisitFlow
+                    visit={activeVisit}
+                    allVisits={personaVisits}
+                    initialState={visitStates[activeVisit.id]}
+                    isOffline={isOffline}
+                    lastSynced={lastSynced}
+                    onBack={() => setActiveVisit(null)}
+                    onSwitchToAnmInbox={() => {
+                      setActiveVisit(null);
+                      handlePersonaChange("anm_inbox");
+                    }}
+                    onSwitchVisit={(next) => setActiveVisit(next)}
+                    onSaveDraft={handleSaveDraft}
+                    onDeferVisit={handleDeferVisit}
+                    onSubmitVisit={handleSubmitVisit}
+                  />
+                ) : ashaTab === "day_plan" ? (
+                  <DayPlan
+                    visits={personaVisits}
+                    visitStates={visitStates}
+                    lastSynced={lastSynced}
+                    isOffline={isOffline}
+                    onStartVisit={(v) => {
+                      setActiveVisit(v);
+                      setNavState((prev) => openVoiceCapture(prev, v.id));
+                    }}
+                  />
+                ) : (
+                  <DaySummary
+                    visits={personaVisits}
+                    visitStates={visitStates}
+                    referrals={referrals}
+                    syncJobs={syncJobs}
+                    isOffline={isOffline}
+                    onRetrySync={handleRetrySync}
+                  />
+                )}
               </div>
             )}
 
-            {activeVisit ? (
-              <VisitFlow
-                visit={activeVisit}
-                allVisits={personaVisits}
-                initialState={visitStates[activeVisit.id]}
-                isOffline={isOffline}
-                lastSynced={lastSynced}
-                onBack={() => setActiveVisit(null)}
-                onSwitchVisit={(next) => setActiveVisit(next)}
-                onSaveDraft={handleSaveDraft}
-                onDeferVisit={handleDeferVisit}
-                onSubmitVisit={handleSubmitVisit}
-              />
-            ) : ashaTab === "day_plan" ? (
-              <DayPlan
-                visits={personaVisits}
-                visitStates={visitStates}
-                lastSynced={lastSynced}
-                isOffline={isOffline}
-                onStartVisit={(v) => setActiveVisit(v)}
-              />
-            ) : (
-              <DaySummary
-                visits={personaVisits}
-                visitStates={visitStates}
+            {persona === "anm_inbox" && (
+              <AnmInbox
                 referrals={referrals}
-                syncJobs={syncJobs}
-                isOffline={isOffline}
-                onRetrySync={handleRetrySync}
+                onTransitionStatus={handleTransitionReferral}
+                onSwitchToAsha={() => {
+                  handlePersonaChange("demo_rural_1");
+                  setAshaTab("day_summary");
+                }}
               />
             )}
-          </div>
-        )}
 
-        {persona === "anm_inbox" && (
-          <AnmInbox referrals={referrals} onUpdateStatus={handleUpdateReferral} />
+            {persona === "supervisor" && <SupervisorView />}
+          </>
         )}
-
-        {persona === "supervisor" && <SupervisorView />}
       </main>
     </div>
   );
