@@ -1,0 +1,17 @@
+{
+  "name": "ASHA Voice Copilot (Simulation Demo)",
+  "short_name": "ASHA Copilot",
+  "description": "Voice-first speech-to-workflow assistant demo for Kerala ASHA workers (Simulation Only).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
