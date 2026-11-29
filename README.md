@@ -36,6 +36,19 @@ Android (push-to-talk) → AudioRecord (LINEAR16 WAV)
 
 ## Getting started (hackathon)
 
+From the repository root, with Python 3.12:
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --port 8080
+```
+
+In another terminal, run `curl -fsS http://127.0.0.1:8080/api/v1/health`.
+Expect `{"status":"ok","product":"asha_voice_copilot","simulation_only":true}`.
+The scaffold starts without provider credentials.
+
 See the **Implementation Quickstart** section in [`prd.md`](prd.md) for the ordered 5-step setup.
 
 ## Safety guardrails (non-negotiable)

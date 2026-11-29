@@ -1,5 +1,12 @@
 # Testing
 
+Run the full backend test suite from the repository root:
+
+```sh
+python -m pip install -r backend/requirements.txt -r backend/requirements-schema-test.txt
+python -m pytest -q backend/tests
+```
+
 Run the mock connector schema suite from the repository root with Python 3.12:
 
 ```sh
