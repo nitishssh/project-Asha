@@ -1,7 +1,8 @@
-name: Schema tests
+name: Backend CI
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 
@@ -9,15 +10,6 @@ permissions:
   contents: read
 
 jobs:
-  mock-connector-schemas:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install -r backend/requirements-schema-test.txt
-      - run: python -m pytest -q backend/tests/test_mock_schemas.py
   backend-startup:
     runs-on: ubuntu-latest
     steps:
@@ -25,5 +17,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-schema-test.txt
       - run: python -m pip install -r backend/requirements.txt -r backend/requirements-schema-test.txt
       - run: python -m pytest -q backend/tests

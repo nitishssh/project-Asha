@@ -7,6 +7,9 @@ python -m pip install -r backend/requirements.txt -r backend/requirements-schema
 python -m pytest -q backend/tests
 ```
 
+Backend CI runs this suite on pull requests, merge queues, and pushes to
+`main`.
+
 Run the mock connector schema suite from the repository root with Python 3.12:
 
 ```sh
