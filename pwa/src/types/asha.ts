@@ -11,9 +11,14 @@ export interface HouseholdVisit {
   age_display: string;
   household_id: string;
   ward_or_panchayat: string;
+  wardOrFacility: string;
   programme: Programme;
   assigned_to: "demo_rural_1" | "demo_urban_1";
-  priority: "high" | "normal";
+  priority: "high" | "medium" | "low";
+  priorityRationale: string;
+  deadlineUtc: string;
+  isOverdue: boolean;
+  sourceProvenance: string;
   reason: string;
   due_date: string;
 }
@@ -22,7 +27,7 @@ export interface ExtractedObservation {
   field: string;
   value: string;
   unit: string;
-  source: "spoken" | "typed" | "manual" | "system";
+  source: "spoken" | "typed" | "manual" | "edited" | "system";
   needs_confirmation: boolean;
 }
 
@@ -47,8 +52,18 @@ export interface ExtractionDraft {
 export type ReferralStatus =
   | "pending_ack"
   | "acknowledged"
+  | "accepted"
   | "needs_clarification"
   | "closed";
+
+export interface ReferralTransitionEvent {
+  from_status: ReferralStatus | null;
+  to_status: ReferralStatus;
+  actor_id: string;
+  actor_role: "asha" | "anm";
+  note?: string;
+  timestamp_utc: string;
+}
 
 export interface SimulatedReferral {
   id: string;
@@ -59,7 +74,10 @@ export interface SimulatedReferral {
   from_worker: string;
   recipient: string;
   summary: string;
+  reviewed_observations?: ExtractedObservation[];
   status: ReferralStatus;
+  status_history?: ReferralTransitionEvent[];
+  receipt_id?: string;
   simulation_only: true;
   created_at: string;
   updated_at: string;

@@ -1,0 +1,328 @@
+{
+  "households": [
+    {
+      "id": "H001",
+      "patient_ref": "A001",
+      "patient_name": "Baby of Anitha K.",
+      "age": 0,
+      "age_display": "14 days",
+      "guardian_or_landmark": "Anitha Kumari / Near Anganwadi 3",
+      "ward": "Ward 3, Rural North",
+      "programme": "ssbsk",
+      "assigned_to": "demo_rural_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-R01",
+          "patient_ref": "A001",
+          "patient_name": "Baby of Anitha K.",
+          "age": 0,
+          "household_id": "H001",
+          "ward_or_facility": "Ward 3, Rural North",
+          "programme": "ssbsk",
+          "deadline_utc": "2026-11-30T11:30:00Z",
+          "priority": "high",
+          "priority_rationale": "Newborn day-14 weight and feeding check",
+          "source_provenance": "SSBSK Schedule",
+          "status": "due"
+        }
+      ]
+    },
+    {
+      "id": "H002",
+      "patient_ref": "A002",
+      "patient_name": "Lakshmi Nair",
+      "age": 62,
+      "age_display": "62 yrs",
+      "guardian_or_landmark": "Suresh Nair / Temple Road",
+      "ward": "Ward 3, Rural North",
+      "programme": "ncd",
+      "assigned_to": "demo_rural_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-R02",
+          "patient_ref": "A002",
+          "patient_name": "Lakshmi Nair",
+          "age": 62,
+          "household_id": "H002",
+          "ward_or_facility": "Ward 3, Rural North",
+          "programme": "ncd",
+          "deadline_utc": "2026-11-28T11:30:00Z",
+          "priority": "high",
+          "priority_rationale": "Overdue hypertension follow-up (>30 days since last BP check)",
+          "source_provenance": "SHAILI NCD Register (Simulation)",
+          "status": "overdue"
+        }
+      ]
+    },
+    {
+      "id": "H003",
+      "patient_ref": "A003",
+      "patient_name": "Lakshmi Nair",
+      "age": 54,
+      "age_display": "54 yrs",
+      "guardian_or_landmark": "Gopalan Nair / Canal Bund",
+      "ward": "Ward 4, Rural North",
+      "programme": "ncd",
+      "assigned_to": "demo_rural_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-R03",
+          "patient_ref": "A003",
+          "patient_name": "Lakshmi Nair",
+          "age": 54,
+          "household_id": "H003",
+          "ward_or_facility": "Ward 4, Rural North",
+          "programme": "ncd",
+          "deadline_utc": "2026-11-30T14:00:00Z",
+          "priority": "medium",
+          "priority_rationale": "Monthly diabetes medication adherence check",
+          "source_provenance": "SHAILI NCD Register (Simulation)",
+          "status": "due"
+        }
+      ]
+    },
+    {
+      "id": "H004",
+      "patient_ref": "A004",
+      "patient_name": "Baby of Deepa M.",
+      "age": 0,
+      "age_display": "28 days",
+      "guardian_or_landmark": "Deepa Menon / School Junction",
+      "ward": "Ward 4, Rural North",
+      "programme": "ssbsk",
+      "assigned_to": "demo_rural_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-R04",
+          "patient_ref": "A004",
+          "patient_name": "Baby of Deepa M.",
+          "age": 0,
+          "household_id": "H004",
+          "ward_or_facility": "Ward 4, Rural North",
+          "programme": "ssbsk",
+          "deadline_utc": "2026-11-30T16:00:00Z",
+          "priority": "low",
+          "priority_rationale": "Routine day-28 post-discharge check",
+          "source_provenance": "SSBSK Schedule",
+          "status": "due"
+        }
+      ]
+    },
+    {
+      "id": "H005",
+      "patient_ref": "A005",
+      "patient_name": "Kunjumon P.",
+      "age": 67,
+      "age_display": "67 yrs",
+      "guardian_or_landmark": "Mary Kunjumon / Hilltop Colony",
+      "ward": "Ward 5, Rural North",
+      "programme": "ncd",
+      "assigned_to": "demo_rural_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-R05",
+          "patient_ref": "A005",
+          "patient_name": "Kunjumon P.",
+          "age": 67,
+          "household_id": "H005",
+          "ward_or_facility": "Ward 5, Rural North",
+          "programme": "ncd",
+          "deadline_utc": "2026-11-27T11:30:00Z",
+          "priority": "high",
+          "priority_rationale": "Overdue BP reading and PHC visit verification",
+          "source_provenance": "SHAILI NCD Register (Simulation)",
+          "status": "overdue"
+        }
+      ]
+    },
+    {
+      "id": "H006",
+      "patient_ref": "A006",
+      "patient_name": "Baby of Remya S.",
+      "age": 0,
+      "age_display": "7 days",
+      "guardian_or_landmark": "Remya Santhosh / Paddy Field Lane",
+      "ward": "Ward 5, Rural North",
+      "programme": "ssbsk",
+      "assigned_to": "demo_rural_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-R06",
+          "patient_ref": "A006",
+          "patient_name": "Baby of Remya S.",
+          "age": 0,
+          "household_id": "H006",
+          "ward_or_facility": "Ward 5, Rural North",
+          "programme": "ssbsk",
+          "deadline_utc": "2026-11-30T10:00:00Z",
+          "priority": "high",
+          "priority_rationale": "Low-birth-weight newborn day-7 home check",
+          "source_provenance": "SSBSK Schedule",
+          "status": "due"
+        }
+      ]
+    },
+    {
+      "id": "H007",
+      "patient_ref": "U001",
+      "patient_name": "Baby of Fathima N.",
+      "age": 0,
+      "age_display": "10 days",
+      "guardian_or_landmark": "Fathima Nazeer / Market Cross",
+      "ward": "Ward 14, Urban Kochi",
+      "programme": "ssbsk",
+      "assigned_to": "demo_urban_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-U01",
+          "patient_ref": "U001",
+          "patient_name": "Baby of Fathima N.",
+          "age": 0,
+          "household_id": "H007",
+          "ward_or_facility": "Ward 14 · PHC Kochi North",
+          "programme": "ssbsk",
+          "deadline_utc": "2026-11-30T10:30:00Z",
+          "priority": "high",
+          "priority_rationale": "Newborn day-10 feeding and weight check",
+          "source_provenance": "SSBSK Schedule",
+          "status": "due"
+        }
+      ]
+    },
+    {
+      "id": "H008",
+      "patient_ref": "U002",
+      "patient_name": "Thomas Varghese",
+      "age": 59,
+      "age_display": "59 yrs",
+      "guardian_or_landmark": "Annie Thomas / Church Lane",
+      "ward": "Ward 14, Urban Kochi",
+      "programme": "ncd",
+      "assigned_to": "demo_urban_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-U02",
+          "patient_ref": "U002",
+          "patient_name": "Thomas Varghese",
+          "age": 59,
+          "household_id": "H008",
+          "ward_or_facility": "Ward 14 · PHC Kochi North",
+          "programme": "ncd",
+          "deadline_utc": "2026-11-28T11:30:00Z",
+          "priority": "high",
+          "priority_rationale": "Overdue hypertension follow-up & medicine check",
+          "source_provenance": "SHAILI NCD Register (Simulation)",
+          "status": "overdue"
+        }
+      ]
+    },
+    {
+      "id": "H009",
+      "patient_ref": "U003",
+      "patient_name": "Mary Joseph",
+      "age": 64,
+      "age_display": "64 yrs",
+      "guardian_or_landmark": "Joseph Mathew / Canal View",
+      "ward": "Ward 14, Urban Kochi",
+      "programme": "ncd",
+      "assigned_to": "demo_urban_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-U03",
+          "patient_ref": "U003",
+          "patient_name": "Mary Joseph",
+          "age": 64,
+          "household_id": "H009",
+          "ward_or_facility": "Ward 14 · UPHC Ernakulam South",
+          "programme": "ncd",
+          "deadline_utc": "2026-11-30T15:00:00Z",
+          "priority": "medium",
+          "priority_rationale": "Monthly CBAC diabetes review",
+          "source_provenance": "SHAILI NCD Register (Simulation)",
+          "status": "due"
+        }
+      ]
+    },
+    {
+      "id": "H010",
+      "patient_ref": "U004",
+      "patient_name": "Baby of Divya R.",
+      "age": 0,
+      "age_display": "21 days",
+      "guardian_or_landmark": "Divya Rajesh / Metro Pillar 412",
+      "ward": "Ward 14, Urban Kochi",
+      "programme": "ssbsk",
+      "assigned_to": "demo_urban_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-U04",
+          "patient_ref": "U004",
+          "patient_name": "Baby of Divya R.",
+          "age": 0,
+          "household_id": "H010",
+          "ward_or_facility": "Ward 14 · UPHC Ernakulam South",
+          "programme": "ssbsk",
+          "deadline_utc": "2026-11-30T17:00:00Z",
+          "priority": "low",
+          "priority_rationale": "Routine day-21 newborn home visit",
+          "source_provenance": "SSBSK Schedule",
+          "status": "due"
+        }
+      ]
+    },
+    {
+      "id": "H011",
+      "patient_ref": "U005",
+      "patient_name": "Suresh Babu",
+      "age": 51,
+      "age_display": "51 yrs",
+      "guardian_or_landmark": "Geetha Suresh / Harbour Road",
+      "ward": "Ward 14, Urban Kochi",
+      "programme": "ncd",
+      "assigned_to": "demo_urban_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-U05",
+          "patient_ref": "U005",
+          "patient_name": "Suresh Babu",
+          "age": 51,
+          "household_id": "H011",
+          "ward_or_facility": "Ward 14 · PHC Kochi North",
+          "programme": "ncd",
+          "deadline_utc": "2026-11-30T13:30:00Z",
+          "priority": "medium",
+          "priority_rationale": "NCD lifestyle screening follow-up",
+          "source_provenance": "SHAILI NCD Register (Simulation)",
+          "status": "due"
+        }
+      ]
+    },
+    {
+      "id": "H012",
+      "patient_ref": "U006",
+      "patient_name": "Baby of Kavitha T.",
+      "age": 0,
+      "age_display": "3 days",
+      "guardian_or_landmark": "Kavitha Thomas / Link Road",
+      "ward": "Ward 14, Urban Kochi",
+      "programme": "ssbsk",
+      "assigned_to": "demo_urban_1",
+      "scheduled_visits": [
+        {
+          "visit_id": "V-U06",
+          "patient_ref": "U006",
+          "patient_name": "Baby of Kavitha T.",
+          "age": 0,
+          "household_id": "H012",
+          "ward_or_facility": "Ward 14 · UPHC Ernakulam South",
+          "programme": "ssbsk",
+          "deadline_utc": "2026-11-30T09:00:00Z",
+          "priority": "high",
+          "priority_rationale": "Newborn day-3 post-discharge check",
+          "source_provenance": "SSBSK Schedule",
+          "status": "due"
+        }
+      ]
+    }
+  ]
+}
