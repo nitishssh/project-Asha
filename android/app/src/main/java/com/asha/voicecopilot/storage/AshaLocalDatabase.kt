@@ -61,8 +61,15 @@ data class SyncJobEntity(
 )
 
 @Database(
-    entities = [VisitEntity::class, ObservationEntity::class, SyncJobEntity::class],
-    version = 1,
+    entities = [
+        VisitEntity::class,
+        ObservationEntity::class,
+        SyncJobEntity::class,
+        CachedTaskEntity::class
+    ],
+    version = 2,
     exportSchema = false
 )
-abstract class AshaLocalDatabase : RoomDatabase()
+abstract class AshaLocalDatabase : RoomDatabase() {
+    abstract fun offlineDao(): OfflineDao
+}

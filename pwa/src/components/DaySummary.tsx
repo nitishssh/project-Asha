@@ -77,7 +77,7 @@ export function DaySummary({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-bold text-slate-900">
-              Simulated Sync Queue ({deliveredJobs} Delivered · {queuedJobs} Queued Offline)
+              Offline Queue &amp; Simulated Sync ({queuedJobs} Queued Offline · {deliveredJobs} Delivered)
             </h3>
             <p className="text-xs text-slate-600">
               Idempotency key format: <code>{`{patient_ref}:{YYYY-MM-DD}:{programme}:{uuid}`}</code>
@@ -90,7 +90,7 @@ export function DaySummary({
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white disabled:bg-slate-300"
           >
             <RefreshCw className="h-4 w-4" />
-            Retry Sync ({queuedJobs})
+            Sync Queued Items ({queuedJobs})
           </button>
         </div>
 
@@ -114,7 +114,9 @@ export function DaySummary({
                         : "bg-amber-100 text-amber-900"
                     }`}
                   >
-                    {job.status}
+                    {job.status === "queued_offline"
+                      ? "queued_offline (Not Synced)"
+                      : "simulation_delivered"}
                   </span>
                 </div>
                 {job.receipt_message && (

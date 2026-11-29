@@ -22,7 +22,7 @@ export interface ExtractedObservation {
   field: string;
   value: string;
   unit: string;
-  source: "spoken" | "typed" | "system";
+  source: "spoken" | "typed" | "manual" | "system";
   needs_confirmation: boolean;
 }
 

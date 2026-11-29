@@ -19,6 +19,7 @@ import {
   saveVisitStates,
   updateReferralStatus,
 } from "./lib/storage";
+import { enqueueOfflineJob } from "./lib/offlineCache";
 import type {
   ExtractionDraft,
   HouseholdVisit,
@@ -134,7 +135,9 @@ export function App() {
       created_at: nowIso,
       draft,
     };
-    const nextJobs = [newJob, ...syncJobs];
+    const nextJobs = isOffline
+      ? enqueueOfflineJob(syncJobs, newJob)
+      : [newJob, ...syncJobs];
     setSyncJobs(nextJobs);
     saveSyncJobs(nextJobs);
 
@@ -291,6 +294,7 @@ export function App() {
                 allVisits={personaVisits}
                 initialState={visitStates[activeVisit.id]}
                 isOffline={isOffline}
+                lastSynced={lastSynced}
                 onBack={() => setActiveVisit(null)}
                 onSwitchVisit={(next) => setActiveVisit(next)}
                 onSaveDraft={handleSaveDraft}

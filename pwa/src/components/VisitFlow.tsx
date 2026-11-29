@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { CRITICAL_FIELDS, SAMPLE_UTTERANCES } from "../data/syntheticData";
 import { evaluateSafetyGates, extractObservations } from "../lib/extractor";
+import { buildManualDraft, formatCacheAge } from "../lib/offlineCache";
 import type {
   ExtractedObservation,
   ExtractionDraft,
@@ -25,6 +26,7 @@ interface VisitFlowProps {
   allVisits: HouseholdVisit[];
   initialState?: LocalVisitState;
   isOffline: boolean;
+  lastSynced: string;
   onBack: () => void;
   onSwitchVisit: (visit: HouseholdVisit) => void;
   onSaveDraft: (visitId: string, state: LocalVisitState) => void;
@@ -65,6 +67,7 @@ export function VisitFlow({
   allVisits,
   initialState,
   isOffline,
+  lastSynced,
   onBack,
   onSwitchVisit,
   onSaveDraft,
@@ -90,6 +93,7 @@ export function VisitFlow({
 
   const [createReferral, setCreateReferral] = useState(false);
   const [referralSummary, setReferralSummary] = useState("");
+  const [manualFields, setManualFields] = useState<Record<string, string>>({});
   const [submitResult, setSubmitResult] = useState<{
     receiptMessage: string;
     queuedOffline: boolean;
@@ -382,95 +386,287 @@ export function VisitFlow({
         </div>
       )}
 
-      {/* Voice Capture + Typed Fallback */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base font-bold text-slate-900">
-              Voice Capture / Typed Fallback ({visit.programme.toUpperCase()})
+      {/* Offline Mode Banner + Manual Draft Entry OR Voice Capture */}
+      {isOffline ? (
+        <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-4 shadow-sm space-y-4">
+          <div className="flex items-start gap-2 text-amber-950">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+            <div>
+              <div className="text-sm font-extrabold">
+                Offline Mode — Showing cached tasks (cached {formatCacheAge(lastSynced)}) · Voice ASR unavailable offline; use Manual Draft Entry
+              </div>
+              <p className="text-xs text-amber-900">
+                Push-to-talk cloud ASR is disabled while offline. Records saved here are stored locally as{" "}
+                <code>queued_offline</code> until connectivity returns.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-amber-200 bg-white p-3 space-y-3">
+            <h3 className="text-sm font-bold text-slate-900">
+              Manual Draft Entry ({visit.programme.toUpperCase()})
             </h3>
-            <p className="text-xs text-slate-600">
-              Push-to-talk only (no passive listening). Works offline via typed fallback.
-            </p>
+
+            {visit.programme === "ssbsk" ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Baby Weight (kg)
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!identityConfirmed}
+                    value={manualFields.weight ?? ""}
+                    onChange={(e) =>
+                      setManualFields((p) => ({ ...p, weight: e.target.value }))
+                    }
+                    placeholder="e.g. 2.8"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Feeding Difficulty
+                  </label>
+                  <select
+                    disabled={!identityConfirmed}
+                    value={manualFields.feeding_difficulty ?? ""}
+                    onChange={(e) =>
+                      setManualFields((p) => ({
+                        ...p,
+                        feeding_difficulty: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  >
+                    <option value="">Select...</option>
+                    <option value="absent">absent</option>
+                    <option value="present">present</option>
+                    <option value="not_assessed">not_assessed</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Temperature (°C)
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!identityConfirmed}
+                    value={manualFields.temperature ?? ""}
+                    onChange={(e) =>
+                      setManualFields((p) => ({ ...p, temperature: e.target.value }))
+                    }
+                    placeholder="e.g. 36.8"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Notes
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!identityConfirmed}
+                    value={manualFields.notes ?? ""}
+                    onChange={(e) =>
+                      setManualFields((p) => ({ ...p, notes: e.target.value }))
+                    }
+                    placeholder="Optional observation note"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    BP Systolic (mmHg)
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!identityConfirmed}
+                    value={manualFields.BP_systolic ?? ""}
+                    onChange={(e) =>
+                      setManualFields((p) => ({ ...p, BP_systolic: e.target.value }))
+                    }
+                    placeholder="e.g. 140"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    BP Diastolic (mmHg)
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!identityConfirmed}
+                    value={manualFields.BP_diastolic ?? ""}
+                    onChange={(e) =>
+                      setManualFields((p) => ({ ...p, BP_diastolic: e.target.value }))
+                    }
+                    placeholder="e.g. 90"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Facility Visit
+                  </label>
+                  <select
+                    disabled={!identityConfirmed}
+                    value={manualFields.facility_visit_completed ?? ""}
+                    onChange={(e) =>
+                      setManualFields((p) => ({
+                        ...p,
+                        facility_visit_completed: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  >
+                    <option value="">Select...</option>
+                    <option value="yes">yes</option>
+                    <option value="no">no</option>
+                    <option value="not_assessed">not_assessed</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Medication Adherence
+                  </label>
+                  <select
+                    disabled={!identityConfirmed}
+                    value={manualFields.medication_adherence ?? ""}
+                    onChange={(e) =>
+                      setManualFields((p) => ({
+                        ...p,
+                        medication_adherence: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  >
+                    <option value="">Select...</option>
+                    <option value="regular">regular</option>
+                    <option value="missed">missed</option>
+                    <option value="not_assessed">not_assessed</option>
+                  </select>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={!identityConfirmed}
+              onClick={() => {
+                const manualDraft = buildManualDraft(
+                  visit.patient_ref,
+                  visit.programme,
+                  manualFields
+                );
+                setDraft(manualDraft);
+                onSaveDraft(visit.id, {
+                  visit_id: visit.id,
+                  status: "draft",
+                  identity_confirmed: identityConfirmed,
+                  draft: manualDraft,
+                  updated_at: new Date().toISOString(),
+                });
+              }}
+              className="min-h-[48px] rounded-xl bg-amber-700 px-4 py-2 text-sm font-bold text-white hover:bg-amber-800 disabled:bg-slate-300"
+            >
+              Stage Manual Draft for Review
+            </button>
           </div>
-          <select
-            aria-label="Speech recognition language"
-            value={speechLang}
-            onChange={(e) => setSpeechLang(e.target.value as "ml-IN" | "en-IN")}
-            className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium"
-          >
-            <option value="ml-IN">Malayalam (ml-IN)</option>
-            <option value="en-IN">English India (en-IN)</option>
-          </select>
         </div>
-
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="button"
-            disabled={!identityConfirmed}
-            onClick={handleTogglePushToTalk}
-            className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition ${
-              !identityConfirmed
-                ? "cursor-not-allowed bg-slate-300 text-slate-600"
-                : isListening
-                ? "bg-rose-600 hover:bg-rose-700"
-                : "bg-teal-700 hover:bg-teal-800"
-            }`}
-          >
-            {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-            {isListening ? "Stop Recording" : "Push to Talk"}
-          </button>
-
-          <input
-            type="text"
-            disabled={!identityConfirmed}
-            value={utterance}
-            onChange={(e) => setUtterance(e.target.value)}
-            placeholder={
-              identityConfirmed
-                ? "Or type Malayalam/English observation here..."
-                : "Confirm identity above to unlock capture"
-            }
-            className="min-h-[52px] flex-1 rounded-xl border border-slate-300 px-3 text-sm disabled:bg-slate-100"
-          />
-
-          <button
-            type="button"
-            disabled={!identityConfirmed || !utterance.trim()}
-            onClick={() => handleExtract(utterance, "typed")}
-            className="min-h-[52px] rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white disabled:bg-slate-300"
-          >
-            Extract Fields
-          </button>
-        </div>
-
-        {speechStatus && (
-          <p className="text-xs font-medium text-teal-800">{speechStatus}</p>
-        )}
-
-        {/* 3 Sample Utterance Chips for Judges */}
-        <div className="space-y-1.5 pt-1">
-          <div className="text-xs font-semibold text-slate-500">
-            Judge Quick-Test Sample Utterances:
+      ) : (
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Voice Capture / Typed Fallback ({visit.programme.toUpperCase()})
+              </h3>
+              <p className="text-xs text-slate-600">
+                Push-to-talk only (no passive listening). Works offline via Manual Draft Entry.
+              </p>
+            </div>
+            <select
+              aria-label="Speech recognition language"
+              value={speechLang}
+              onChange={(e) => setSpeechLang(e.target.value as "ml-IN" | "en-IN")}
+              className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium"
+            >
+              <option value="ml-IN">Malayalam (ml-IN)</option>
+              <option value="en-IN">English India (en-IN)</option>
+            </select>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {SAMPLE_UTTERANCES.map((sample) => (
-              <button
-                key={sample.label}
-                type="button"
-                disabled={!identityConfirmed}
-                onClick={() => {
-                  setUtterance(sample.text);
-                  handleExtract(sample.text, "spoken");
-                }}
-                className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 hover:bg-teal-100 disabled:opacity-50"
-              >
-                {sample.label}
-              </button>
-            ))}
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              disabled={!identityConfirmed}
+              onClick={handleTogglePushToTalk}
+              className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition ${
+                !identityConfirmed
+                  ? "cursor-not-allowed bg-slate-300 text-slate-600"
+                  : isListening
+                  ? "bg-rose-600 hover:bg-rose-700"
+                  : "bg-teal-700 hover:bg-teal-800"
+              }`}
+            >
+              {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+              {isListening ? "Stop Recording" : "Push to Talk"}
+            </button>
+
+            <input
+              type="text"
+              disabled={!identityConfirmed}
+              value={utterance}
+              onChange={(e) => setUtterance(e.target.value)}
+              placeholder={
+                identityConfirmed
+                  ? "Or type Malayalam/English observation here..."
+                  : "Confirm identity above to unlock capture"
+              }
+              className="min-h-[52px] flex-1 rounded-xl border border-slate-300 px-3 text-sm disabled:bg-slate-100"
+            />
+
+            <button
+              type="button"
+              disabled={!identityConfirmed || !utterance.trim()}
+              onClick={() => handleExtract(utterance, "typed")}
+              className="min-h-[52px] rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white disabled:bg-slate-300"
+            >
+              Extract Fields
+            </button>
+          </div>
+
+          {speechStatus && (
+            <p className="text-xs font-medium text-teal-800">{speechStatus}</p>
+          )}
+
+          {/* 3 Sample Utterance Chips for Judges */}
+          <div className="space-y-1.5 pt-1">
+            <div className="text-xs font-semibold text-slate-500">
+              Judge Quick-Test Sample Utterances:
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {SAMPLE_UTTERANCES.map((sample) => (
+                <button
+                  key={sample.label}
+                  type="button"
+                  disabled={!identityConfirmed}
+                  onClick={() => {
+                    setUtterance(sample.text);
+                    handleExtract(sample.text, "spoken");
+                  }}
+                  className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 hover:bg-teal-100 disabled:opacity-50"
+                >
+                  {sample.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Structured Draft Review & TTS Readback */}
       {draft && (

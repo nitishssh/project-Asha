@@ -1,4 +1,5 @@
 import { AlertCircle, CheckCircle2, Clock, Mic, RefreshCw } from "lucide-react";
+import { formatCacheAge } from "../lib/offlineCache";
 import type { HouseholdVisit, LocalVisitState } from "../types/asha";
 
 interface DayPlanProps {
@@ -22,8 +23,8 @@ export function DayPlan({
         <div>
           <h2 className="text-lg font-bold text-slate-900">Today&apos;s Assigned Visits</h2>
           <p className="text-xs text-slate-600">
-            Cached locally · Last synced:{" "}
-            <span className="font-mono">{new Date(lastSynced).toLocaleString()}</span>
+            Cached {formatCacheAge(lastSynced)} ·{" "}
+            <span className="font-mono">{lastSynced}</span>
           </p>
         </div>
         <div
