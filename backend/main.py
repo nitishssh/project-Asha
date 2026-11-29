@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routers import connector, extraction, supervisor, sync
+from .routers import auth, connector, extraction, supervisor, sync
 
 
 app = FastAPI(title="ASHA Voice Copilot API")
@@ -18,7 +18,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for router in (extraction.router, sync.router, connector.router, supervisor.router):
+for router in (auth.router, extraction.router, sync.router, connector.router, supervisor.router):
     app.include_router(router, prefix="/api/v1")
 
 

@@ -1,0 +1,412 @@
+{
+  "meta": {
+    "version": "1.0",
+    "description": "20 synthetic Malayalam-English clinical utterances for Wispr Flow evaluation",
+    "programmes": ["ssbsk", "ncd"],
+    "scoring_dimensions": ["weight", "bp_systolic", "bp_diastolic", "unit", "negation", "correction"],
+    "wer_gate_percent": 15,
+    "note": "All data is synthetic. No real patient identifiers."
+  },
+  "utterances": [
+    {
+      "id": "A1",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "കുഞ്ഞിന്റെ ഭാരം രണ്ട് കിലോ എണ്ണൂറ് ഗ്രാം",
+      "utterance_romanised": "kunjinte bharam randu kilo ennoooru gram",
+      "utterance_english": "Baby's weight is two kilograms eight hundred grams",
+      "expected": {
+        "field": "weight",
+        "value": "2.8",
+        "unit": "kg",
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens": ["2.8", "2800", "two point eight", "two kilo eight hundred", "2 kg 800 g"],
+      "unit_tokens": ["kg", "kilo", "kilogram", "g", "gram"],
+      "canto_deferred": false
+    },
+    {
+      "id": "A2",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "weight two point nine kg",
+      "utterance_romanised": "weight two point nine kg",
+      "utterance_english": "weight two point nine kg",
+      "expected": {
+        "field": "weight",
+        "value": "2.9",
+        "unit": "kg",
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens": ["2.9", "two point nine"],
+      "unit_tokens": ["kg", "kilo", "kilogram"],
+      "canto_deferred": false
+    },
+    {
+      "id": "A3",
+      "category": "ssbsk",
+      "difficulty": "correction",
+      "utterance": "ഭാരം മൂന്ന് കിലോ ഇരുന്നൂറ് ഗ്രാം, correction, three point one kg",
+      "utterance_romanised": "bharam moonnu kilo irunnoooru gram, correction, three point one kg",
+      "utterance_english": "Weight three kilograms two hundred grams, correction, three point one kg",
+      "expected": {
+        "field": "weight",
+        "value": "3.1",
+        "unit": "kg",
+        "negation": null,
+        "correction": "3.2",
+        "needs_confirmation": true
+      },
+      "scoring_tokens": ["3.1", "three point one"],
+      "unit_tokens": ["kg", "kilo", "kilogram"],
+      "correction_trigger_tokens": ["correction", "sorry", "i mean", "actually"],
+      "canto_deferred": false
+    },
+    {
+      "id": "A4",
+      "category": "ssbsk",
+      "difficulty": "negation",
+      "utterance": "feeding difficulty illaa",
+      "utterance_romanised": "feeding difficulty illaa",
+      "utterance_english": "No feeding difficulty",
+      "expected": {
+        "field": "feeding_difficulty",
+        "value": "absent",
+        "unit": null,
+        "negation": "illaa",
+        "correction": null,
+        "needs_confirmation": false
+      },
+      "scoring_tokens": ["absent", "no feeding", "feeding difficulty illaa", "illaa", "ഇല്ല"],
+      "negation_tokens": ["illaa", "illa", "no", "not", "ഇല്ല", "ഇല്ലാ"],
+      "canto_deferred": false
+    },
+    {
+      "id": "A5",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "feeding problem undo",
+      "utterance_romanised": "feeding problem undo",
+      "utterance_english": "Feeding problem is present",
+      "expected": {
+        "field": "feeding_difficulty",
+        "value": "present",
+        "unit": null,
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens": ["present", "undo", "உண்டு", "feeding problem", "difficulty present"],
+      "canto_deferred": false
+    },
+    {
+      "id": "A6",
+      "category": "ssbsk",
+      "difficulty": "negation",
+      "utterance": "temperature normal, no fever",
+      "utterance_romanised": "temperature normal, no fever",
+      "utterance_english": "Temperature normal, no fever",
+      "expected": {
+        "field": "fever",
+        "value": "absent",
+        "unit": null,
+        "negation": "no",
+        "correction": null,
+        "needs_confirmation": false
+      },
+      "scoring_tokens": ["no fever", "fever absent", "afebrile", "temperature normal"],
+      "negation_tokens": ["no", "not", "illaa", "illa", "ഇല്ല"],
+      "canto_deferred": false
+    },
+    {
+      "id": "A7",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "jaundice visible aanu, refer required",
+      "utterance_romanised": "jaundice visible aanu, refer required",
+      "utterance_english": "Jaundice is visible, referral required",
+      "expected": {
+        "field": "jaundice",
+        "value": "present",
+        "unit": null,
+        "negation": null,
+        "correction": null,
+        "action": "referral",
+        "needs_confirmation": true
+      },
+      "scoring_tokens": ["jaundice", "visible", "present", "aanu", "ആണ്", "refer"],
+      "canto_deferred": false
+    },
+    {
+      "id": "A8",
+      "category": "ssbsk",
+      "difficulty": "negation",
+      "utterance": "cord stump dry aanu, no infection signs",
+      "utterance_romanised": "cord stump dry aanu, no infection signs",
+      "utterance_english": "Cord stump is dry, no signs of infection",
+      "expected": {
+        "field": "cord_stump",
+        "value": "dry",
+        "unit": null,
+        "negation": "no infection",
+        "correction": null,
+        "needs_confirmation": false
+      },
+      "scoring_tokens": ["dry", "aanu", "no infection", "infection absent"],
+      "negation_tokens": ["no", "not", "illaa"],
+      "canto_deferred": false
+    },
+    {
+      "id": "A9",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "mother breastfeeding, latch okay",
+      "utterance_romanised": "mother breastfeeding, latch okay",
+      "utterance_english": "Mother is breastfeeding, latch is adequate",
+      "expected": {
+        "field": "feeding_method",
+        "value": "breastfed",
+        "unit": null,
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": false
+      },
+      "scoring_tokens": ["breastfed", "breastfeeding", "latch okay", "latch adequate"],
+      "canto_deferred": false
+    },
+    {
+      "id": "A10",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "birth weight two kg fifty grams, today weight two three hundred",
+      "utterance_romanised": "birth weight two kg fifty grams, today weight two three hundred",
+      "utterance_english": "Birth weight two kilograms fifty grams, today's weight two kilograms three hundred grams",
+      "expected": {
+        "field_1": "birth_weight",
+        "value_1": "2.05",
+        "unit_1": "kg",
+        "field_2": "current_weight",
+        "value_2": "2.3",
+        "unit_2": "kg",
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens_1": ["2.05", "two kg fifty", "2050", "2.050"],
+      "scoring_tokens_2": ["2.3", "2300", "two three hundred", "two point three"],
+      "unit_tokens": ["kg", "kilo", "kilogram"],
+      "canto_deferred": false
+    },
+    {
+      "id": "B1",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "BP 140 by 90",
+      "utterance_romanised": "BP 140 by 90",
+      "utterance_english": "Blood pressure 140 over 90",
+      "expected": {
+        "field_systolic": "BP_systolic",
+        "value_systolic": "140",
+        "field_diastolic": "BP_diastolic",
+        "value_diastolic": "90",
+        "unit": "mmHg",
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens_systolic": ["140"],
+      "scoring_tokens_diastolic": ["90"],
+      "unit_tokens": ["mmhg", "mm hg", "millimetre", "millimeter"],
+      "canto_deferred": false
+    },
+    {
+      "id": "B2",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "blood pressure നൂറ്റി ഇരുപത് by എൺപത്",
+      "utterance_romanised": "blood pressure nootti irupatu by enbatu",
+      "utterance_english": "Blood pressure one hundred twenty by eighty",
+      "expected": {
+        "field_systolic": "BP_systolic",
+        "value_systolic": "120",
+        "field_diastolic": "BP_diastolic",
+        "value_diastolic": "80",
+        "unit": "mmHg",
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens_systolic": ["120", "നൂറ്റി ഇരുപത്", "hundred twenty", "120"],
+      "scoring_tokens_diastolic": ["80", "എൺപത്", "eighty"],
+      "unit_tokens": ["mmhg", "mm hg"],
+      "canto_deferred": false
+    },
+    {
+      "id": "B3",
+      "category": "ncd",
+      "difficulty": "correction",
+      "utterance": "BP 160 slash 100, correction, 160 by 95",
+      "utterance_romanised": "BP 160 slash 100, correction, 160 by 95",
+      "utterance_english": "BP 160 over 100, correction, 160 over 95",
+      "expected": {
+        "field_systolic": "BP_systolic",
+        "value_systolic": "160",
+        "field_diastolic": "BP_diastolic",
+        "value_diastolic": "95",
+        "unit": "mmHg",
+        "negation": null,
+        "correction": "100→95",
+        "needs_confirmation": true
+      },
+      "scoring_tokens_systolic": ["160"],
+      "scoring_tokens_diastolic": ["95"],
+      "correction_trigger_tokens": ["correction", "sorry", "i mean", "actually"],
+      "unit_tokens": ["mmhg", "mm hg"],
+      "canto_deferred": false
+    },
+    {
+      "id": "B4",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "fasting sugar 110 mg per dl",
+      "utterance_romanised": "fasting sugar 110 mg per dl",
+      "utterance_english": "Fasting blood sugar 110 milligrams per decilitre",
+      "expected": {
+        "field": "fasting_glucose",
+        "value": "110",
+        "unit": "mg/dL",
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens": ["110"],
+      "unit_tokens": ["mg/dl", "mg per dl", "milligram", "mg"],
+      "canto_deferred": false
+    },
+    {
+      "id": "B5",
+      "category": "ncd",
+      "difficulty": "negation",
+      "utterance": "blood sugar illaa check cheythu",
+      "utterance_romanised": "blood sugar illaa check cheythu",
+      "utterance_english": "Blood sugar was not checked",
+      "expected": {
+        "field": "glucose_checked",
+        "value": "false",
+        "unit": null,
+        "negation": "illaa",
+        "correction": null,
+        "needs_confirmation": false
+      },
+      "scoring_tokens": ["not checked", "illaa", "ഇല്ല", "not done", "glucose not checked"],
+      "negation_tokens": ["illaa", "illa", "not", "no", "ഇല്ല"],
+      "canto_deferred": false
+    },
+    {
+      "id": "B6",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "medication metformin 500 mg, morning only",
+      "utterance_romanised": "medication metformin 500 mg, morning only",
+      "utterance_english": "Medication metformin 500 milligrams, morning only",
+      "expected": {
+        "field": "medication",
+        "value": "metformin",
+        "dose": "500",
+        "unit": "mg",
+        "frequency": "morning",
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens": ["metformin", "500", "morning"],
+      "unit_tokens": ["mg", "milligram"],
+      "canto_deferred": false
+    },
+    {
+      "id": "B7",
+      "category": "ncd",
+      "difficulty": "negation",
+      "utterance": "no chest pain, no breathlessness",
+      "utterance_romanised": "no chest pain, no breathlessness",
+      "utterance_english": "No chest pain, no breathlessness",
+      "expected": {
+        "field_1": "chest_pain",
+        "value_1": "absent",
+        "field_2": "breathlessness",
+        "value_2": "absent",
+        "negation": "no",
+        "correction": null,
+        "needs_confirmation": false
+      },
+      "scoring_tokens_1": ["no chest pain", "chest pain absent"],
+      "scoring_tokens_2": ["no breathlessness", "breathlessness absent", "no dyspnoea"],
+      "negation_tokens": ["no", "not", "illaa", "ഇല്ല"],
+      "canto_deferred": false
+    },
+    {
+      "id": "B8",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "referred to PHC for BP follow-up",
+      "utterance_romanised": "referred to PHC for BP follow-up",
+      "utterance_english": "Referred to Primary Health Centre for blood pressure follow-up",
+      "expected": {
+        "field": "action",
+        "value": "referral",
+        "target": "PHC",
+        "reason": "BP follow-up",
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens": ["refer", "PHC", "primary health", "BP", "follow-up", "follow up"],
+      "canto_deferred": false
+    },
+    {
+      "id": "B9",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "weight 68 kg, BMI not calculated",
+      "utterance_romanised": "weight 68 kg, BMI not calculated",
+      "utterance_english": "Weight 68 kilograms, BMI not calculated",
+      "expected": {
+        "field": "weight",
+        "value": "68",
+        "unit": "kg",
+        "field_2": "BMI",
+        "value_2": "not_assessed",
+        "negation": "not calculated",
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens": ["68", "68 kg"],
+      "scoring_tokens_2": ["bmi not", "not calculated", "bmi not assessed"],
+      "unit_tokens": ["kg", "kilo", "kilogram"],
+      "canto_deferred": false
+    },
+    {
+      "id": "B10",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "ഈ മാസം facility visit cheythu, next month again",
+      "utterance_romanised": "ee maasam facility visit cheythu, next month again",
+      "utterance_english": "This month facility visit was done, again next month",
+      "expected": {
+        "field": "facility_visit",
+        "value": "completed",
+        "next_visit": "+1 month",
+        "negation": null,
+        "correction": null,
+        "needs_confirmation": true
+      },
+      "scoring_tokens": ["visit done", "cheythu", "facility visit", "completed", "ചെയ്തു"],
+      "scoring_tokens_2": ["next month", "again"],
+      "canto_deferred": false
+    }
+  ]
+}
