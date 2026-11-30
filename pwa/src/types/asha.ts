@@ -29,7 +29,12 @@ export interface ExtractedObservation {
   unit: string;
   source: "spoken" | "typed" | "manual" | "edited" | "system";
   needs_confirmation: boolean;
+  /** Words from the utterance that support this value (backend extraction only). */
+  evidence?: string;
 }
+
+/** Where a draft's fields came from. */
+export type ExtractorKind = "claude" | "rules" | "rules_fallback" | "on_device";
 
 export interface ProposedAction {
   action_type: "referral" | "follow_up" | "escalate";
@@ -47,6 +52,7 @@ export interface ExtractionDraft {
   review_status: "needs_review" | "ready_to_submit";
   risk_flags: string[];
   schema_version: "1.0";
+  extractor?: ExtractorKind;
 }
 
 export type ReferralStatus =

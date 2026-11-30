@@ -44,17 +44,18 @@ class ExtractionDraft(BaseModel):
     needs_confirmation: list[str]
 
 
-def extract_measurement(programme: Programme, text: str) -> tuple[str, str | None]:
+def extract_measurement(programme: Programme, text: str) -> dict[str, str | None]:
+    """Regex fallback. Returns the same form field names the Claude path uses."""
     if programme == "newborn":
         weights = {weight for weight in WEIGHT.findall(text) if float(weight) > 0}
-        return "weight", f"{next(iter(weights))} kg" if len(weights) == 1 else None
+        return {"weight": next(iter(weights)) if len(weights) == 1 else None}
 
     readings = BP.findall(text)
     values = {(systolic, diastolic) for systolic, diastolic, _ in readings}
     if len(values) != 1 or not any(unit for _, _, unit in readings):
-        return "bp", None
+        return {"BP_systolic": None, "BP_diastolic": None}
     systolic, diastolic = next(iter(values))
-    return "bp", f"{systolic}/{diastolic} mmHg"
+    return {"BP_systolic": systolic, "BP_diastolic": diastolic}
 
 
 @lru_cache(maxsize=1)
@@ -74,14 +75,14 @@ def get_extractor() -> ClaudeExtractor | None:
 
 
 def rules_draft(request: ExtractionRequest, programme: Programme, patient_reference: str) -> ExtractionDraft:
-    field, value = extract_measurement(programme, request.utterance)
+    fields = extract_measurement(programme, request.utterance)
     return ExtractionDraft(
         programme=programme,
         patient_reference=patient_reference,
         original_utterance=request.utterance,
-        fields={field: value},
-        missing_required_fields=[field] if value is None else [],
-        needs_confirmation=[field],
+        fields=fields,
+        missing_required_fields=[name for name, value in fields.items() if value is None],
+        needs_confirmation=list(fields),
     )
 
 
