@@ -2,6 +2,7 @@
 
 import logging
 import re
+from functools import lru_cache
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -56,9 +57,20 @@ def extract_measurement(programme: Programme, text: str) -> tuple[str, str | Non
     return "bp", f"{systolic}/{diastolic} mmHg"
 
 
+@lru_cache(maxsize=1)
+def _claude_extractor() -> ClaudeExtractor:
+    return ClaudeExtractor()
+
+
 def get_extractor() -> ClaudeExtractor | None:
     """Claude when credentials are configured, otherwise the offline regex rules."""
-    return ClaudeExtractor() if claude_configured() else None
+    if not claude_configured():
+        return None
+    try:
+        return _claude_extractor()
+    except Exception as exc:  # e.g. ASHA_EXTRACTOR=claude with no usable credentials
+        logger.error("Claude client could not start; using regex rules: %s", exc)
+        return None
 
 
 def rules_draft(request: ExtractionRequest, programme: Programme, patient_reference: str) -> ExtractionDraft:

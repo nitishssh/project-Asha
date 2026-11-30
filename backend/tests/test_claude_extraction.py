@@ -175,3 +175,26 @@ def test_extractor_selection(monkeypatch, env, expected):
     for name, value in env.items():
         monkeypatch.setenv(name, value)
     assert claude_configured() is expected
+
+
+def test_bad_numeric_settings_fall_back_to_defaults(monkeypatch):
+    monkeypatch.setenv("CLAUDE_TEMPERATURE", "zero")
+    monkeypatch.setenv("CLAUDE_MAX_TOKENS", "lots")
+    extractor = ClaudeExtractor(client=SimpleNamespace(messages=None))
+    assert extractor.temperature is None
+    assert extractor.max_tokens == 2048
+
+
+def test_client_that_cannot_start_falls_back_to_rules(client, headers, monkeypatch):
+    import backend.routers.extraction as extraction
+
+    def broken():
+        raise anthropic.AnthropicError("no credentials")
+
+    monkeypatch.setenv("ASHA_EXTRACTOR", "claude")
+    monkeypatch.setattr(extraction, "_claude_extractor", broken)
+
+    body = post(client, headers, "newborn", "SYN-NB-001", "കുഞ്ഞിന്റെ ഭാരം 3.2 kg ആണ്").json()
+
+    assert body["extractor"] == "rules"
+    assert body["fields"] == {"weight": "3.2 kg"}

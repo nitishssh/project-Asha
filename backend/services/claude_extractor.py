@@ -140,13 +140,23 @@ def validate(programme: str, utterance: str, proposed: ProposedExtraction) -> Ex
     )
 
 
+def _optional_float(name: str) -> float | None:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        log.warning("Ignoring %s=%r: not a number", name, raw)
+        return None
+
+
 class ClaudeExtractor:
     def __init__(self, client: anthropic.Anthropic | None = None) -> None:
         self.client = client or anthropic.Anthropic(timeout=15.0, max_retries=1)
         self.model = os.getenv("CLAUDE_MODEL") or DEFAULT_MODEL
-        self.max_tokens = int(os.getenv("CLAUDE_MAX_TOKENS") or DEFAULT_MAX_TOKENS)
-        temperature = os.getenv("CLAUDE_TEMPERATURE", "").strip()
-        self.temperature = float(temperature) if temperature else None
+        self.max_tokens = int(_optional_float("CLAUDE_MAX_TOKENS") or DEFAULT_MAX_TOKENS)
+        self.temperature = _optional_float("CLAUDE_TEMPERATURE")
 
     def extract(self, programme: str, utterance: str) -> ExtractionResult:
         template = load_template(programme)
