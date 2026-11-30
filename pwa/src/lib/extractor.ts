@@ -68,6 +68,51 @@ function parseMalayalamWeightKg(text: string): string | null {
   return null;
 }
 
+/**
+ * Risk flags and proposed (never automatic) actions for captured observations.
+ * Shared by the on-device extractor and drafts returned by the backend.
+ */
+export function proposeActions(observations: ExtractedObservation[]): {
+  risk_flags: string[];
+  actions_proposed: ProposedAction[];
+} {
+  const value = (field: string) => observations.find((o) => o.field === field)?.value;
+  const risk_flags: string[] = [];
+  const actions_proposed: ProposedAction[] = [];
+
+  const weight = parseFloat(value("weight") ?? "");
+  if (Number.isFinite(weight) && weight < 2.5) {
+    risk_flags.push("weight");
+    actions_proposed.push({
+      action_type: "referral",
+      target: "ANM / CHO",
+      params: { reason: "Low newborn weight observed (<2.5 kg)" },
+    });
+  }
+
+  if (value("feeding_difficulty") === "present") {
+    risk_flags.push("feeding_difficulty");
+    actions_proposed.push({
+      action_type: "escalate",
+      target: "ANM / Medical Officer",
+      params: { reason: "Reported feeding difficulty" },
+    });
+  }
+
+  const systolic = parseInt(value("BP_systolic") ?? "", 10);
+  const diastolic = parseInt(value("BP_diastolic") ?? "", 10);
+  if (systolic >= 140 || diastolic >= 90) {
+    risk_flags.push("BP_systolic", "BP_diastolic");
+    actions_proposed.push({
+      action_type: "follow_up",
+      target: "ASHA / PHC",
+      params: { reason: "Elevated BP reading recorded — verify and schedule follow-up" },
+    });
+  }
+
+  return { risk_flags, actions_proposed };
+}
+
 export function extractObservations(
   rawUtterance: string,
   programme: Programme,
@@ -77,8 +122,6 @@ export function extractObservations(
   const utterance = sanitizeUtterance(rawUtterance);
   const lower = utterance.toLowerCase();
   const observations: ExtractedObservation[] = [];
-  const actions_proposed: ProposedAction[] = [];
-  const risk_flags: string[] = [];
 
   // 1. Weight extraction (SSBSK)
   const weightVal = parseMalayalamWeightKg(utterance);
@@ -90,14 +133,6 @@ export function extractObservations(
       source,
       needs_confirmation: true,
     });
-    if (parseFloat(weightVal) < 2.5) {
-      risk_flags.push("weight");
-      actions_proposed.push({
-        action_type: "referral",
-        target: "ANM / CHO",
-        params: { reason: "Low newborn weight observed (<2.5 kg)" },
-      });
-    }
   }
 
   // 2. Feeding difficulty extraction with negation preservation
@@ -111,14 +146,6 @@ export function extractObservations(
       source,
       needs_confirmation: !isNegated,
     });
-    if (!isNegated) {
-      risk_flags.push("feeding_difficulty");
-      actions_proposed.push({
-        action_type: "escalate",
-        target: "ANM / Medical Officer",
-        params: { reason: "Reported feeding difficulty" },
-      });
-    }
   }
 
   // 3. Temperature extraction
@@ -154,14 +181,6 @@ export function extractObservations(
         needs_confirmation: true,
       }
     );
-    if (parseInt(sys, 10) >= 140 || parseInt(dia, 10) >= 90) {
-      risk_flags.push("BP_systolic", "BP_diastolic");
-      actions_proposed.push({
-        action_type: "follow_up",
-        target: "ASHA / PHC",
-        params: { reason: "Elevated BP reading recorded — verify and schedule follow-up" },
-      });
-    }
   }
 
   // 5. Medicine name extraction
@@ -190,6 +209,7 @@ export function extractObservations(
     });
   }
 
+  const { risk_flags, actions_proposed } = proposeActions(observations);
   const capturedFields = new Set(observations.map((o) => o.field));
   const requiredFields = PROGRAMME_REQUIRED_FIELDS[programme];
   const missing_required_fields = requiredFields.filter((f) => !capturedFields.has(f));
