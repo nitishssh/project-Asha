@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { FollowUpTasks } from "./FollowUpTasks";
+import type { FollowUpTask } from "../types/asha";
 import {
   AlertOctagon,
   Copy,
@@ -42,6 +44,25 @@ export function DaySummary({
 }: DaySummaryProps) {
   const [copyNotice, setCopyNotice] = useState("");
 
+  const [followUps, setFollowUps] = useState<FollowUpTask[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem("asha.followUps.v1") ?? "[]");
+      return Array.isArray(stored) ? stored : [];
+    } catch {
+      return [];
+    }
+  });
+  const [saveError, setSaveError] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("asha.followUps.v1", JSON.stringify(followUps));
+      setSaveError(false);
+    } catch {
+      setSaveError(true);
+    }
+  }, [followUps]);
+
   const summary = useMemo(
     () =>
       computeDaySummary({
@@ -50,8 +71,9 @@ export function DaySummary({
         visitStates,
         referrals,
         syncJobs,
+        followUps,
       }),
-    [personaId, visits, visitStates, referrals, syncJobs]
+    [personaId, visits, visitStates, referrals, syncJobs, followUps]
   );
 
   const { totals } = summary;
@@ -143,7 +165,7 @@ export function DaySummary({
             <div className="text-[11px] text-slate-600">Needs follow-up visit</div>
           </div>
           <div className="rounded-lg bg-indigo-50 p-3">
-            <div className="text-xs font-semibold text-indigo-800">Proposed follow-ups</div>
+            <div className="text-xs font-semibold text-indigo-800">Follow-ups</div>
             <div className="text-2xl font-bold text-indigo-950">
               {totals.followUp}
             </div>
@@ -317,6 +339,18 @@ export function DaySummary({
       )}
 
       {copyNotice && <p role="status" className="text-sm text-slate-700">{copyNotice}</p>}
+
+      <FollowUpTasks
+        key={personaId}
+        ownerId={personaId}
+        visits={summary.completedVisits}
+        tasks={summary.followUps}
+        onCreate={(task) => setFollowUps((current) => [...current, task])}
+        onComplete={(id) => setFollowUps((current) => current.map((task) =>
+          task.id === id && task.ownerId === personaId ? { ...task, status: "completed" } : task
+        ))}
+      />
+      {saveError && <p role="alert">Follow-up changes could not be saved on this device.</p>}
 
       {/* Sync Queue */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">

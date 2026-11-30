@@ -127,6 +127,15 @@ export interface DaySummaryTotals {
   deliveredSync: number;
 }
 
+export interface FollowUpTask {
+  id: string;
+  visitId: string;
+  ownerId: PersonaId;
+  dueDate: string;
+  note: string;
+  status: "open" | "completed";
+}
+
 export interface DaySummaryExportPayload {
   simulation_only: true;
   schema_version: "1.0";
@@ -137,6 +146,7 @@ export interface DaySummaryExportPayload {
   source_provenance: string;
   totals: DaySummaryTotals;
   reconciliation_items: {
+    follow_up_tasks: FollowUpTask[];
     pending_drafts: Array<{ visit_id: string; patient_ref: string; programme: Programme; review_status: string }>;
     deferred_visits: Array<{ visit_id: string; patient_ref: string; note: string }>;
     unresolved_referrals: Array<{ id: string; patient_ref: string; status: ReferralStatus; summary: string }>;

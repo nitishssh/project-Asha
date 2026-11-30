@@ -2,6 +2,7 @@ import type {
   DaySummaryExportPayload,
   DaySummaryTotals,
   HouseholdVisit,
+  FollowUpTask,
   LocalVisitState,
   PersonaId,
   ReferralStatus,
@@ -19,6 +20,7 @@ export interface ComputedDaySummary {
   sourceProvenance: string;
   totals: DaySummaryTotals;
   personaVisits: HouseholdVisit[];
+  followUps: FollowUpTask[];
   completedVisits: HouseholdVisit[];
   pendingDraftVisits: Array<{ visit: HouseholdVisit; state: LocalVisitState }>;
   deferredVisits: Array<{ visit: HouseholdVisit; state: LocalVisitState }>;
@@ -36,6 +38,7 @@ export interface ComputeDaySummaryInput {
   visitStates: Record<string, LocalVisitState>;
   referrals: SimulatedReferral[];
   syncJobs: SyncJobRecord[];
+  followUps?: FollowUpTask[];
   nowUtc?: string;
 }
 
@@ -45,6 +48,7 @@ export function computeDaySummary({
   visitStates,
   referrals,
   syncJobs,
+  followUps = [],
   nowUtc = new Date().toISOString(),
 }: ComputeDaySummaryInput): ComputedDaySummary {
   const personaVisits = visits.filter((v) => v.assigned_to === personaId);
@@ -73,17 +77,10 @@ export function computeDaySummary({
     .filter((v) => !completedIds.has(v.id) && visitStates[v.id]?.status === "deferred")
     .map((v) => ({ visit: v, state: visitStates[v.id] }));
 
-  const proposedFollowUps = new Set<string>();
-  for (const visit of personaVisits) {
-    for (const action of visitStates[visit.id]?.draft?.actions_proposed ?? []) {
-      if (action.action_type === "follow_up") proposedFollowUps.add(`${visit.id}:${action.target}`);
-    }
-  }
-  for (const job of personaJobs) {
-    for (const action of job.draft?.actions_proposed ?? []) {
-      if (action.action_type === "follow_up") proposedFollowUps.add(`${job.visit_id}:${action.target}`);
-    }
-  }
+  const visitIds = new Set(personaVisits.map((visit) => visit.id));
+  const personaFollowUps = followUps.filter(
+    (task) => task.ownerId === personaId && visitIds.has(task.visitId)
+  );
 
   const personaReferrals = referrals.filter(
     (r) => r.from_worker === personaId
@@ -126,7 +123,7 @@ export function computeDaySummary({
       draft: pendingDraftVisits.length,
       draftsNeedsReview,
       draftsReadyToSubmit,
-      followUp: proposedFollowUps.size,
+      followUp: personaFollowUps.filter((task) => task.status === "open").length,
       referralTotal: personaReferrals.length,
       referralsUnresolved: unresolvedReferrals.length,
       referralByStatus,
@@ -135,6 +132,7 @@ export function computeDaySummary({
       deliveredSync: deliveredSyncJobs.length,
     },
     personaVisits,
+    followUps: personaFollowUps,
     completedVisits,
     pendingDraftVisits,
     deferredVisits,
@@ -218,12 +216,16 @@ export function formatDaySummaryText(summary: ComputedDaySummary): string {
     `- Completed: ${t.completed}`,
     `- Deferred: ${t.deferred}`,
     `- Pending drafts: ${t.draft} (needs_review=${t.draftsNeedsReview}, ready=${t.draftsReadyToSubmit})`,
-    `- Proposed follow-ups: ${t.followUp}`,
+    `- Follow-ups: ${t.followUp}`,
     `- Referrals: ${t.referralTotal} (unresolved=${t.referralsUnresolved}, pending_ack=${t.referralByStatus.pending_ack}, acknowledged=${t.referralByStatus.acknowledged}, accepted=${t.referralByStatus.accepted}, needs_clarification=${t.referralByStatus.needs_clarification}, closed=${t.referralByStatus.closed})`,
     `- Failed syncs: ${t.failedSync}`,
     `- Queued offline (NOT synced): ${t.queuedOffline}`,
     `- Delivered (Simulation only): ${t.deliveredSync}`,
   ];
+
+  for (const task of summary.followUps) {
+    lines.push(`- Follow-up ${task.visitId}, owner ${task.ownerId}, due ${task.dueDate}, ${task.status}: ${task.note}`);
+  }
 
   if (summary.failedSyncJobs.length > 0) {
     lines.push("", "Failed Syncs Requiring Retry:");
@@ -258,6 +260,7 @@ export function buildDaySummaryExport(
     source_provenance: summary.sourceProvenance,
     totals: summary.totals,
     reconciliation_items: {
+      follow_up_tasks: summary.followUps,
       pending_drafts: summary.pendingDraftVisits.map(({ visit, state }) => ({
         visit_id: visit.id,
         patient_ref: visit.patient_ref,

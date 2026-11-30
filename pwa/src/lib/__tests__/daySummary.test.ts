@@ -154,6 +154,11 @@ describe("PWA Day Summary & Reconciliation", () => {
       personaId: "demo_rural_1",
       visits: SYNTHETIC_HOUSEHOLDS,
       visitStates,
+      followUps: [
+        { id: "follow-1", visitId: "V-R01", ownerId: "demo_rural_1", dueDate: "2026-12-02", note: "Reweigh", status: "open" },
+        { id: "follow-2", visitId: "V-R01", ownerId: "demo_rural_1", dueDate: "2026-12-02", note: "Review", status: "completed" },
+        { id: "follow-3", visitId: "V-U01", ownerId: "demo_urban_1", dueDate: "2026-12-02", note: "Review", status: "open" },
+      ],
       referrals,
       syncJobs,
       nowUtc: "2026-11-30T18:00:00Z",
@@ -165,6 +170,9 @@ describe("PWA Day Summary & Reconciliation", () => {
     expect(summary.totals.draftsNeedsReview).toBe(1);
     expect(summary.totals.deferred).toBe(1);
     expect(summary.totals.followUp).toBe(1);
+    expect(buildDaySummaryExport(summary).reconciliation_items.follow_up_tasks.map((task) => task.id))
+      .toEqual(["follow-1", "follow-2"]);
+    expect(formatDaySummaryText(summary)).toContain("due 2026-12-02, completed");
     expect(summary.totals.referralTotal).toBe(2);
     expect(summary.totals.referralsUnresolved).toBe(2);
     expect(summary.totals.referralByStatus.pending_ack).toBe(1);
