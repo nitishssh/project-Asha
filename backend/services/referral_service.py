@@ -76,7 +76,7 @@ class ReferralService:
     def _load(self, where: str, params: tuple) -> list[ReferralRecordResponse]:
         """Load referrals matching a fixed WHERE clause (never built from user input)."""
         with self._db.reading() as conn:
-            rows = conn.execute(f"SELECT * FROM referral WHERE {where}", params).fetchall()
+            rows = conn.execute(f"SELECT * FROM referral WHERE {where} ORDER BY created_at_utc DESC, rowid DESC", params).fetchall()
             events: dict[str, list[StatusTransitionEvent]] = {row["id"]: [] for row in rows}
             if rows:
                 marks = ", ".join("?" for _ in rows)
@@ -192,7 +192,7 @@ class ReferralService:
             if status_filter is not None
             else routed
         )
-        visible.sort(key=lambda r: r.created_at_utc, reverse=True)
+        # Already newest first from _load; ties on created_at_utc fall back to insertion order.
 
         return AnmInboxResponse(
             anm_persona_id=anm_persona_id,
