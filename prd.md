@@ -525,45 +525,45 @@ Approval readiness: PASS — rows: (all accepted obligations applied, T1 P0-scop
 ## Implementation Tasks
 Synthesized from this review's findings. Each task derives from a specific finding above. Run with Claude Code or Codex; checkbox as you ship.
 
-- [ ] **T1 (P1, human: ~2h / CC: ~15min)** — Architecture — Add session/visit state machine to Android client
+- [ ] **T1 [IN PROGRESS] (P1, human: ~2h / CC: ~15min)** — Architecture — Add session/visit state machine to Android client
   - Surfaced by: Section 5 — no state manager; 6+ visit states without explicit state machine will produce bugs
   - Files: `app/src/main/java/com/asha/voicecopilot/visit/VisitStateMachine.kt`
   - Verify: unit test for each state transition; no impossible transitions accepted
 
-- [ ] **T2 (P1, human: ~3h / CC: ~20min)** — Safety — Implement SyncConflictError rescue with resolution screen
+- [ ] **T2 [BLOCKED: Android build] (P1, human: ~3h / CC: ~20min)** — Safety — Implement SyncConflictError rescue with resolution screen
   - Surfaced by: Section 2 — CRITICAL GAP: SyncConflictError unrescued (silent overwrite)
   - Files: `SyncConflictResolver.kt`, `backend/src/sync/conflict.ts`
   - Verify: test that conflicting server/local records trigger resolution screen, not silent overwrite
 
-- [ ] **T3 (P1, human: ~1h / CC: ~10min)** — Safety — Implement StorageError rescue with user-visible path
+- [ ] **T3 [BLOCKED: Android build] (P1, human: ~1h / CC: ~10min)** — Safety — Implement StorageError rescue with user-visible path
   - Surfaced by: Section 2 — CRITICAL GAP: StorageError unrescued
   - Files: `StorageErrorHandler.kt`
   - Verify: test that storage full/write failure shows user message, not silent failure
 
-- [ ] **T4 (P1, human: ~30min / CC: ~10min)** — UX — Add TTS completion state flag with 3s fallback
+- [ ] **T4 [BLOCKED: Android build] (P1, human: ~30min / CC: ~10min)** — UX — Add TTS completion state flag with 3s fallback
   - Surfaced by: Section 4 — TextToSpeech.speak() is async; completion gate needs explicit listener
   - Files: `TTSManager.kt`
   - Verify: `onUtteranceCompleted` sets `isTTSComplete=true`; confirm blocked until set; 3s fallback enables confirm
 
-- [ ] **T5 (P1, human: ~1h / CC: ~15min)** — UX — Add app-restart draft recovery via Room DB
+- [ ] **T5 [BLOCKED: Android build] (P1, human: ~1h / CC: ~15min)** — UX — Add app-restart draft recovery via Room DB
   - Surfaced by: Section 4 — app restart during active draft has unspecified recovery path
   - Files: `DraftRecoveryManager.kt`
   - Verify: kill + restart app during active draft; in-progress fields restored
 
-- [ ] **T6 (P1, human: ~30min / CC: ~10min)** — Security — Scope patient API to demo_persona_id
+- [x] **T6 (P1, human: ~30min / CC: ~10min)** — Security — Scope patient API to demo_persona_id
   - Surfaced by: Section 3 — missing cross-persona scope check
-  - Files: `backend/src/api/patients.ts`
-  - Verify: test that demo_persona_A cannot retrieve demo_persona_B's records
+  - Files: `backend/assignments.py`, `backend/services/patient_identity.py`
+  - Verify: authenticated worker assignment checks prevent cross-persona patient access; covered by `backend/tests/test_worker_auth.py::test_workers_can_only_read_their_assignments` and `backend/tests/test_patient_identity.py::test_cross_persona_patient_access_returns_403`
 
-- [ ] **T7 (P2, human: ~1h / CC: ~15min)** — Performance — Implement Claude API prompt caching for extraction
+- [ ] **T7 [NOT STARTED] (P2, human: ~1h / CC: ~15min)** — Performance — Implement Claude API prompt caching for extraction
   - Surfaced by: Section 7 — system prompt + schema is constant; caching reduces cost and latency
   - Files: `backend/src/extraction/ExtractionService.ts`
   - Verify: second extraction call in same session uses cache (verify via token usage)
 
-- [ ] **T8 (P2, human: ~30min / CC: ~5min)** — Architecture — Add schema_version to extraction JSON output
+- [x] **T8 (P2, human: ~30min / CC: ~5min)** — Architecture — Add schema_version to extraction JSON output
   - Surfaced by: Section 10 — schema versioning prevents historical record breakage on form evolution
-  - Files: `backend/src/extraction/schema.ts`
-  - Verify: extracted records always include `schema_version: "1.0"` field
+  - Files: `backend/routers/extraction.py`
+  - Verify: extracted responses always include `schema_version: "1.0"`; covered by `backend/tests/test_extraction.py::test_measurement_drafts`
 
 ## NOT in scope
 - Autonomous diagnosis or prescription
