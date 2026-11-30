@@ -69,7 +69,8 @@ def test_asr_gate_endpoint_and_force_fallback(monkeypatch):
         assert forced_res.json()["mode"] == "typed_fallback"
 
 
-def test_voice_capture_wav_validation_typed_fallback_and_timeout():
+def test_voice_capture_wav_validation_typed_fallback_and_timeout(monkeypatch):
+    monkeypatch.setenv("ASHA_ASR", "none")  # cover simulation mode even with Google credentials set
     valid_wav = _build_valid_wav(b"\x00\x01" * 16_000)
     oversized_wav = b"\x00" * (MAX_UPLOAD_BYTES + 1)
 

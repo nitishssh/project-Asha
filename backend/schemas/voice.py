@@ -18,5 +18,8 @@ class VoiceCaptureResponse(BaseModel):
     input_mode: Literal["voice", "typed_fallback"]
     utterance: str
     source: Literal["spoken", "typed"]
+    transcriber: Literal["google", "simulation"] | None = None
+    confidence: float | None = None
+    language_code: str | None = None
     wav_metadata: dict[str, Any] | None = None
     preserved_visit_state: bool = True

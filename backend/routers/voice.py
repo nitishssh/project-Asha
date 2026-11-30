@@ -3,13 +3,39 @@
 from dataclasses import asdict
 from typing import Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 
 from ..schemas.voice import AsrGateResponse, VoiceCaptureResponse
 from ..services.asr_gate import evaluate_asr_gate
 from ..services.audio_validator import AudioValidationError, validate_linear16_wav
+from ..services.transcriber import GoogleTranscriber, TranscriptionError, google_configured
 
 router = APIRouter(prefix="/voice", tags=["voice"])
+
+
+def get_transcriber() -> GoogleTranscriber | None:
+    """Google Speech-to-Text when credentials are configured, otherwise simulation."""
+    return GoogleTranscriber() if google_configured() else None
+
+
+def asr_failure(error: TranscriptionError) -> HTTPException:
+    if error.timed_out:
+        code, detail = status.HTTP_504_GATEWAY_TIMEOUT, "ASR request exceeded 15s read timeout."
+    elif error.reason == "no_speech_detected":
+        code, detail = status.HTTP_422_UNPROCESSABLE_ENTITY, "No speech was recognised in the recording."
+    else:
+        code, detail = status.HTTP_502_BAD_GATEWAY, f"Speech-to-text failed ({error.reason})."
+    return HTTPException(
+        status_code=code,
+        detail={
+            "error": error.reason,
+            "detail": detail,
+            "fix": "Re-record closer to the microphone, or type the observation.",
+            "recovery": "switch_to_typed_fallback",
+            "preserve_visit_state": True,
+        },
+    )
 
 
 @router.get("/asr-gate", response_model=AsrGateResponse)
@@ -26,6 +52,7 @@ async def capture_voice_or_typed(
     typed_utterance: str | None = Form(default=None),
     simulate_timeout: bool = Form(default=False),
     audio_file: UploadFile | None = File(default=None),
+    transcriber: GoogleTranscriber | None = Depends(get_transcriber),
 ) -> VoiceCaptureResponse:
     if simulate_timeout:
         raise HTTPException(
@@ -76,10 +103,28 @@ async def capture_voice_or_typed(
     except AudioValidationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.to_dict()) from exc
 
+    if transcriber is None:
+        return VoiceCaptureResponse(
+            input_mode="voice",
+            utterance="SIMULATION ONLY: Validated LINEAR16 WAV audio ready for extraction.",
+            source="spoken",
+            transcriber="simulation",
+            wav_metadata=asdict(meta),
+            preserved_visit_state=True,
+        )
+
+    try:
+        transcript = await run_in_threadpool(transcriber.transcribe, raw_bytes)
+    except TranscriptionError as exc:
+        raise asr_failure(exc) from exc
+
     return VoiceCaptureResponse(
         input_mode="voice",
-        utterance="SIMULATION ONLY: Validated LINEAR16 WAV audio ready for extraction.",
+        utterance=transcript.text,
         source="spoken",
+        transcriber="google",
+        confidence=transcript.confidence,
+        language_code=transcript.language_code,
         wav_metadata=asdict(meta),
         preserved_visit_state=True,
     )
