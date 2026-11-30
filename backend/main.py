@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # Load local backend/.env for development. Production should inject env vars.
 load_dotenv(Path(__file__).with_name(".env"))
 
-from .routers import auth, connector, day_plan, drafts, extraction, forms, patients, personas, referrals, supervisor, sync, voice
+from .routers import auth, connector, day_plan, day_summary, drafts, extraction, forms, patients, personas, referrals, supervisor, sync, voice
 
 
 app = FastAPI(title="ASHA Voice Copilot API")
@@ -39,6 +39,7 @@ for router in (
     voice.router,
     personas.router,
     referrals.router,
+    day_summary.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

@@ -16,6 +16,7 @@ enum class PersonaSetting {
 enum class AppScreen {
     DEMO_ENTRY,
     DAY_PLAN,
+    DAY_SUMMARY,
     VOICE_CAPTURE,
     ANM_INBOX,
     SUPERVISOR_VIEW

@@ -17,7 +17,9 @@ class Worker(BaseModel):
     name: str
     role: str = "asha_worker"
     persona: str
-    scopes: tuple[str, ...] = ("profile:read", "patient:read_assigned", "visit:draft")
+    scopes: tuple[str, ...] = (
+        "profile:read", "patient:read_assigned", "visit:draft", "referral:create",
+    )
 
 
 class LoginRequest(BaseModel):
@@ -39,6 +41,11 @@ WORKERS = {
     )
     for persona in ("rural", "urban")
 }
+# Synthetic ANM/CHO who reviews referrals in the simulated inbox.
+WORKERS["anm.demo@example.demo"] = Worker(
+    id="worker-anm-001", email="anm.demo@example.demo", name="Demo ANM",
+    role="anm", persona="anm", scopes=("profile:read", "referral:review"),
+)
 ISSUER = "asha-voice-copilot"
 AUDIENCE = "asha-api"
 TOKEN_SECONDS = 1800
@@ -80,6 +87,11 @@ def current_worker(credentials: HTTPAuthorizationCredentials | None = Depends(BE
     if worker is None:
         raise unauthorized()
     return worker
+
+
+def persona_id(worker: Worker) -> str:
+    """The demo persona id a worker acts as (households.json assigned_to, referral recipients)."""
+    return f"demo_{worker.persona}_1"
 
 
 def require_scope(worker: Worker, scope: str) -> None:

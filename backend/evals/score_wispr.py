@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-import sys, io
-# Force UTF-8 on Windows (avoids cp1252 UnicodeEncodeError)
-if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
-    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
 """
 score_wispr.py — Interactive CLI scorer for Wispr Flow Android dictation evaluation.
 
@@ -27,10 +22,16 @@ Results are saved to: backend/evals/results/wispr_YYYYMMDD_HHMMSS.json
 import argparse
 import json
 import os
-import unicodedata
+import re
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
+
+try:
+    from backend.evals.text_norm import normalise, token_pattern
+except ImportError:  # pragma: no cover - direct script execution
+    from text_norm import normalise, token_pattern
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -59,34 +60,13 @@ BOLD   = lambda t: _c("1",  t)
 DIM    = lambda t: _c("2",  t)
 
 # ---------------------------------------------------------------------------
-# Unicode / text normalisation
+# Unicode / text normalisation (shared via backend/evals/text_norm.py)
 # ---------------------------------------------------------------------------
-
-def normalise(text: str) -> str:
-    """
-    Lowercase, NFC-normalise, strip punctuation, collapse whitespace.
-    Handles Malayalam, Devanagari, Tamil, Kannada, Telugu, Bengali scripts
-    alongside Latin/English mixed text.
-    """
-    text = unicodedata.normalize("NFC", text)
-    text = text.lower()
-    # Keep letters (any script), digits, spaces — strip punctuation
-    cleaned = []
-    for ch in text:
-        cat = unicodedata.category(ch)
-        if cat.startswith("L") or cat.startswith("N") or ch in (" ", "."):
-            cleaned.append(ch)
-        else:
-            cleaned.append(" ")
-    return " ".join("".join(cleaned).split())
 
 
 def token_present(transcription_norm: str, tokens: List[str]) -> bool:
     """Return True if any token (after normalisation) appears in the transcription."""
-    for tok in tokens:
-        if normalise(tok) in transcription_norm:
-            return True
-    return False
+    return any(re.search(token_pattern(token), transcription_norm) for token in tokens)
 
 
 # ---------------------------------------------------------------------------
@@ -103,18 +83,17 @@ SCORE_NA      = "n/a"
 
 def score_utterance(utt: dict, transcription: str) -> dict:
     """
-    Score one utterance across all 5 dimensions.
+    Score one utterance across all six dimensions.
     Returns a dict: { dimension: score, ..., "overall": pass|partial|fail }
     """
     t = normalise(transcription)
     scores: dict[str, str] = {}
 
     exp = utt.get("expected", {})
-    category = utt.get("category", "")
 
     # --- WEIGHT -------------------------------------------------------
     weight_tokens  = utt.get("scoring_tokens", []) + utt.get("scoring_tokens_1", [])
-    weight_tokens2 = utt.get("scoring_tokens_2", [])
+    weight_tokens2 = utt.get("scoring_tokens_2", []) if exp.get("field_2") == "current_weight" else []
 
     if exp.get("field") == "weight" or exp.get("field_1") == "birth_weight":
         primary_ok = token_present(t, weight_tokens) if weight_tokens else None
@@ -142,6 +121,12 @@ def score_utterance(utt: dict, transcription: str) -> dict:
     else:
         scores["bp_diastolic"] = SCORE_NA
 
+    if scores["bp_systolic"] == scores["bp_diastolic"] == SCORE_PASS:
+        systolic = "|".join(token_pattern(token) for token in sys_tokens)
+        diastolic = "|".join(token_pattern(token) for token in dia_tokens)
+        if not re.search(rf"(?:{systolic}).*?(?:{diastolic})", t):
+            scores["bp_systolic"] = scores["bp_diastolic"] = SCORE_FAIL
+
     # --- UNIT ---------------------------------------------------------
     unit_tokens = utt.get("unit_tokens", [])
     if unit_tokens:
@@ -153,7 +138,12 @@ def score_utterance(utt: dict, transcription: str) -> dict:
     neg_tokens = utt.get("negation_tokens", [])
     expected_negation = exp.get("negation")
     if expected_negation is not None and neg_tokens:
-        scores["negation"] = SCORE_PASS if token_present(t, neg_tokens) else SCORE_FAIL
+        groups = (
+            [utt["scoring_tokens_1"], utt["scoring_tokens_2"]]
+            if "scoring_tokens_1" in utt and "scoring_tokens_2" in utt
+            else [neg_tokens]
+        )
+        scores["negation"] = SCORE_PASS if all(token_present(t, group) for group in groups) else SCORE_FAIL
     else:
         scores["negation"] = SCORE_NA
 
@@ -161,13 +151,13 @@ def score_utterance(utt: dict, transcription: str) -> dict:
     corr_triggers = utt.get("correction_trigger_tokens", [])
     expected_correction = exp.get("correction")
     if expected_correction is not None and corr_triggers:
-        trigger_found = token_present(t, corr_triggers)
-        # Also verify the corrected value appears (last of scoring_tokens or scoring_tokens_diastolic)
+        trigger_pattern = "|".join(token_pattern(token) for token in corr_triggers)
+        triggers = list(re.finditer(trigger_pattern, t))
         corrected_tokens = utt.get("scoring_tokens", []) or utt.get("scoring_tokens_diastolic", [])
         corrected_found = token_present(t, corrected_tokens)
-        if trigger_found and corrected_found:
+        if triggers and token_present(t[triggers[-1].end():], corrected_tokens):
             scores["correction"] = SCORE_PASS
-        elif trigger_found or corrected_found:
+        elif triggers or corrected_found:
             scores["correction"] = SCORE_PARTIAL
         else:
             scores["correction"] = SCORE_FAIL
@@ -190,17 +180,16 @@ def score_utterance(utt: dict, transcription: str) -> dict:
 
 def compute_wer_summary(results: list[dict]) -> dict:
     """
-    Compute WER on critical dimensions (weight, bp_systolic, bp_diastolic, unit, negation).
-    WER here = % of ACTIVE dimension checks that FAIL (not partial, not n/a).
+    Compute the critical-field error rate across all six scoring dimensions.
+    A partial match counts as half an error. The legacy wer_percent key is retained.
     """
-    critical_dims = ["weight", "bp_systolic", "bp_diastolic", "unit", "negation"]
     total_active = 0
     total_failed = 0
     total_partial = 0
 
     for r in results:
         s = r.get("scores", {})
-        for dim in critical_dims:
+        for dim in DIMENSIONS:
             v = s.get(dim, SCORE_NA)
             if v == SCORE_NA:
                 continue
@@ -217,7 +206,7 @@ def compute_wer_summary(results: list[dict]) -> dict:
         wer = ((total_failed + total_partial * 0.5) / total_active) * 100
 
     gate = 15.0  # from utterances.json meta
-    recommendation = "GO" if wer <= gate else "NO_GO"
+    recommendation = ("GO" if wer <= gate else "NO_GO") if total_active else "INCONCLUSIVE"
 
     return {
         "total_utterances": len(results),
@@ -322,14 +311,16 @@ def print_summary(summary: dict, results: list[dict]):
     print(f"  Failed             : {RED(str(summary['failed']))}")
     print(f"  Partial            : {YELLOW(str(summary['partial']))}")
     wer_color = GREEN if summary["wer_percent"] <= summary["gate_percent"] else RED
-    print(f"  WER (critical dims): {wer_color(str(summary['wer_percent']) + '%')} (gate: {summary['gate_percent']}%)")
+    print(f"  Critical-field error: {wer_color(str(summary['wer_percent']) + '%')} (gate: {summary['gate_percent']}%)")
     print()
 
     rec = summary["recommendation"]
-    if rec == "GO":
-        print(f"  {GREEN('✅ GO')} — Wispr Flow meets the WER gate. Proceed with voice-first demo.")
+    if rec == "INCONCLUSIVE":
+        print("  Inconclusive. A complete live run is required for a recommendation.")
+    elif rec == "GO":
+        print(f"  {GREEN('✅ GO')} — Wispr Flow meets the critical-field error gate. Proceed with voice-first demo.")
     else:
-        print(f"  {RED('❌ NO_GO')} — WER exceeds {summary['gate_percent']}%.")
+        print(f"  {RED('❌ NO_GO')} — Critical-field error exceeds {summary['gate_percent']}%.")
         print(f"  {YELLOW('→')} Fall back to typed-input mode; use GCP STT/Whisper backend ASR (issue #3).")
     print("=" * 60)
 
@@ -401,11 +392,11 @@ def run_evaluation(
 # Persistence
 # ---------------------------------------------------------------------------
 
-def save_results(results: list[dict], summary: dict, dry_run: bool) -> Path:
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+def save_results(results: list[dict], summary: dict, dry_run: bool, output: Path | None = None) -> Path:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     suffix = "_dryrun" if dry_run else ""
-    out_path = RESULTS_DIR / f"wispr_{timestamp}{suffix}.json"
+    out_path = output or RESULTS_DIR / f"wispr_{timestamp}{suffix}.json"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "meta": {
             "timestamp": datetime.now().isoformat(),
@@ -425,6 +416,9 @@ def save_results(results: list[dict], summary: dict, dry_run: bool) -> Path:
 # ---------------------------------------------------------------------------
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='replace')
     parser = argparse.ArgumentParser(
         description="Interactive Wispr Flow dictation scorer for ASHA Voice Copilot evaluation"
     )
@@ -443,12 +437,15 @@ def main():
         metavar="ID",
         help="Resume from a specific utterance ID (skip earlier ones)",
     )
+    parser.add_argument("--output", type=Path, help="Destination JSON file.")
     args = parser.parse_args()
 
     # Load fixtures
     with open(UTTERANCES_FILE, encoding="utf-8") as f:
         data = json.load(f)
     utterances: list[dict] = data["utterances"]
+
+    fixture_count = len(utterances)
 
     # Filter by --id
     if args.id:
@@ -464,7 +461,7 @@ def main():
     if args.dry_run:
         print(YELLOW("  DRY-RUN MODE: scoring perfect transcriptions to verify fixture integrity"))
     print(f"  Utterances to score: {len(utterances)}")
-    print(f"  WER gate           : {data['meta']['wer_gate_percent']}%  (critical fields only)")
+    print(f"  Critical-field error gate: {data['meta']['wer_gate_percent']}%  (critical fields only)")
     print()
 
     if not args.dry_run and not args.id:
@@ -483,16 +480,18 @@ def main():
     )
 
     summary = compute_wer_summary(results)
+    if args.dry_run or len(results) != fixture_count:
+        summary["recommendation"] = "INCONCLUSIVE"
     print_summary(summary, results)
 
-    out_path = save_results(results, summary, dry_run=args.dry_run)
+    out_path = save_results(results, summary, dry_run=args.dry_run, output=args.output)
     print()
     print(f"  {GREEN('Results saved:')} {out_path}")
     print()
 
     if args.dry_run:
         # Fail the script if dry-run doesn't score 100% — fixture is broken
-        if summary["wer_percent"] > 0:
+        if summary["total_active_checks"] == 0 or summary["wer_percent"] > 0:
             print(RED("  ❌ DRY-RUN FAILED: fixture or scorer has bugs — fix before live eval."))
             sys.exit(1)
         else:
