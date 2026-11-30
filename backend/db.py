@@ -112,6 +112,53 @@ MIGRATIONS: list[str] = [
         SELECT RAISE(ABORT, 'draft already submitted');
     END;
     """,
+    # 2: referrals to the ANM/CHO inbox and their status history.
+    """
+    CREATE TABLE referral (
+        id TEXT PRIMARY KEY,
+        visit_id TEXT NOT NULL,
+        asha_persona_id TEXT NOT NULL,
+        recipient_anm_id TEXT NOT NULL,
+        patient_ref TEXT NOT NULL,
+        programme TEXT NOT NULL CHECK (programme IN ('ssbsk', 'ncd')),
+        urgency TEXT NOT NULL CHECK (urgency IN ('routine', 'priority', 'urgent')),
+        referral_reason TEXT NOT NULL CHECK (length(trim(referral_reason)) > 0),
+        reviewed_observations TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending_ack', 'acknowledged', 'accepted', 'needs_clarification', 'closed')),
+        simulation_receipt TEXT NOT NULL,
+        created_at_utc TEXT NOT NULL,
+        updated_at_utc TEXT NOT NULL
+    );
+    CREATE INDEX idx_referral_inbox ON referral(recipient_anm_id, status);
+    CREATE INDEX idx_referral_visit ON referral(visit_id);
+
+    CREATE TABLE referral_event (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        referral_id TEXT NOT NULL REFERENCES referral(id) ON DELETE CASCADE,
+        from_status TEXT,
+        to_status TEXT NOT NULL,
+        actor_id TEXT NOT NULL,
+        actor_role TEXT NOT NULL CHECK (actor_role IN ('asha', 'anm')),
+        note TEXT,
+        timestamp_utc TEXT NOT NULL
+    );
+    CREATE INDEX idx_referral_event_referral ON referral_event(referral_id);
+
+    -- The same transition graph as services/referral_service.py, enforced by the
+    -- database: a referral cannot skip a step or reopen once closed.
+    CREATE TRIGGER referral_status_follows_workflow
+    BEFORE UPDATE OF status ON referral
+    WHEN NEW.status IS NOT OLD.status AND (OLD.status, NEW.status) NOT IN (
+        VALUES ('pending_ack', 'acknowledged'),
+               ('acknowledged', 'accepted'),
+               ('acknowledged', 'needs_clarification'),
+               ('accepted', 'closed'),
+               ('needs_clarification', 'closed')
+    )
+    BEGIN
+        SELECT RAISE(ABORT, 'invalid referral transition');
+    END;
+    """,
 ]
 
 
