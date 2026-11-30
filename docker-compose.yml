@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "${ASHA_PORT:-3000}:3000"
+    environment:
+      ASHA_EXTRACTOR: ${ASHA_EXTRACTOR:-rules}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - demo-data:/app/backend/data
+
+volumes:
+  demo-data:
