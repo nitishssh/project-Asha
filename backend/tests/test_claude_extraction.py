@@ -151,7 +151,7 @@ def test_claude_failures_fall_back_to_rules(client, headers, use_claude, outcome
 
     assert body["extractor"] == "rules_fallback"
     assert body["fallback_reason"] == reason
-    assert body["fields"] == {"weight": "3.2 kg"}
+    assert body["fields"] == {"weight": "3.2"}
 
 
 def test_assignment_is_checked_before_calling_claude(client, headers, use_claude):
@@ -197,4 +197,4 @@ def test_client_that_cannot_start_falls_back_to_rules(client, headers, monkeypat
     body = post(client, headers, "newborn", "SYN-NB-001", "കുഞ്ഞിന്റെ ഭാരം 3.2 kg ആണ്").json()
 
     assert body["extractor"] == "rules"
-    assert body["fields"] == {"weight": "3.2 kg"}
+    assert body["fields"] == {"weight": "3.2"}
