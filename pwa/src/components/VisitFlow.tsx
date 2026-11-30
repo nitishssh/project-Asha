@@ -33,10 +33,34 @@ import type {
 } from "../types/asha";
 
 const EXTRACTOR_LABELS: Record<ExtractorKind, string> = {
+  openai: "Extracted by OpenAI",
   claude: "Extracted by Claude",
-  rules: "Server rules (Claude not configured)",
-  rules_fallback: "Server rules (Claude unavailable)",
+  rules: "Server rules (AI provider not configured)",
+  rules_fallback: "Server rules (AI provider unavailable)",
   on_device: "On-device rules",
+};
+
+type CaptureState =
+  | "locked"
+  | "ready"
+  | "listening"
+  | "processing"
+  | "transcribed"
+  | "extracting"
+  | "needs_review"
+  | "error"
+  | "offline";
+
+const CAPTURE_STATE_LABELS: Record<CaptureState, string> = {
+  locked: "Identity check required",
+  ready: "Ready to listen",
+  listening: "Listening",
+  processing: "Processing audio",
+  transcribed: "Transcript ready",
+  extracting: "Extracting fields",
+  needs_review: "Review fields",
+  error: "Needs attention",
+  offline: "Offline draft mode",
 };
 
 interface VisitFlowProps {
@@ -110,6 +134,9 @@ export function VisitFlow({
   const [speechLang, setSpeechLang] = useState<"ml-IN" | "en-IN">("ml-IN");
   const [isListening, setIsListening] = useState(false);
   const [speechStatus, setSpeechStatus] = useState<string | null>(null);
+  const [captureState, setCaptureState] = useState<CaptureState>(
+    initialState?.identity_confirmed ? "ready" : "locked"
+  );
   const [utterance, setUtterance] = useState<string>(
     initialState?.draft?.utterance_excerpt ?? ""
   );
@@ -145,6 +172,7 @@ export function VisitFlow({
 
   const handleExtract = async (text: string, source: "spoken" | "typed") => {
     if (!text.trim()) return;
+    setCaptureState(isOffline ? "offline" : "extracting");
     const requestId = ++extractRequestRef.current;
     const onDevice = (): ExtractionDraft => ({
       ...extractObservations(text, visit.programme, visit.patient_ref, source),
@@ -159,17 +187,17 @@ export function VisitFlow({
       setIsExtracting(true);
       try {
         const server = await extractOnServer(text, visit, source);
-        if (server.extractor === "claude") {
+        if (server.extractor === "claude" || server.extractor === "openai") {
           extracted = server;
           setExtractNotice(null);
         } else {
           // The on-device rules understand more (e.g. Malayalam number words) than the
-          // server's regex fallback, so only a Claude draft replaces them.
+          // server's regex fallback, so only a provider draft replaces them.
           extracted = onDevice();
           setExtractNotice(
             server.extractor === "rules_fallback"
-              ? "Claude was unavailable — fields extracted on this device. Check every field."
-              : "Claude isn't configured on the server — fields extracted on this device."
+              ? "AI extraction was unavailable — fields extracted on this device. Check every field."
+              : "AI extraction isn't configured on the server — fields extracted on this device."
           );
         }
       } catch (err) {
@@ -184,6 +212,7 @@ export function VisitFlow({
     if (requestId !== extractRequestRef.current) return;
 
     setDraft(extracted);
+    setCaptureState(extracted.observations.length > 0 ? "needs_review" : "transcribed");
     onSaveDraft(visit.id, {
       visit_id: visit.id,
       status: "draft",
@@ -207,6 +236,7 @@ export function VisitFlow({
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       setServerAsrUnavailable(true);
+      setCaptureState("error");
       setSpeechStatus("Microphone access was blocked — allow it, use browser speech recognition, or type.");
       return;
     }
@@ -221,6 +251,7 @@ export function VisitFlow({
       recorderRef.current = null;
       setIsListening(false);
       setSpeechStatus("Transcribing on the server...");
+      setCaptureState("processing");
       try {
         const wav = await recordingToWav(new Blob(chunks, { type: recorder.mimeType }));
         const result = await transcribeOnServer(wav);
@@ -229,22 +260,26 @@ export function VisitFlow({
           setSpeechStatus(
             "Server speech-to-text isn't set up. Tap Push to Talk again to use the browser's speech recognition, or type."
           );
+          setCaptureState("error");
           return;
         }
         setUtterance(result.utterance);
         const confidence =
           result.confidence === null ? "" : ` · confidence ${Math.round(result.confidence * 100)}%`;
         setSpeechStatus(`Transcribed (Google${confidence}): "${result.utterance}"`);
+        setCaptureState("transcribed");
         await handleExtract(result.utterance, "spoken");
       } catch (err) {
         const reason = err instanceof BackendError ? err.message : "the recording could not be processed";
         setSpeechStatus(`Speech-to-text failed (${reason}) — re-record or type the observation.`);
+        setCaptureState("error");
       }
     };
 
     recorderRef.current = recorder;
     recorder.start();
     setIsListening(true);
+    setCaptureState("listening");
     setSpeechStatus(`Recording — tap Stop when done (max ${MAX_RECORDING_SECONDS}s).`);
     recordingTimerRef.current = window.setTimeout(stopServerRecording, MAX_RECORDING_SECONDS * 1000);
   };
@@ -286,6 +321,7 @@ export function VisitFlow({
     };
     rec.onerror = (err) => {
       setSpeechStatus(`ASR fallback (${err.error}) — edit or type utterance manually.`);
+      setCaptureState("error");
       setIsListening(false);
     };
     rec.onend = () => {
@@ -293,6 +329,7 @@ export function VisitFlow({
     };
     recognitionRef.current = rec;
     setIsListening(true);
+    setCaptureState("listening");
     setSpeechStatus(`Listening (${speechLang})...`);
     rec.start();
   };
@@ -347,6 +384,7 @@ export function VisitFlow({
 
   const handleConfirmIdentity = () => {
     setIdentityConfirmed(true);
+    setCaptureState(isOffline ? "offline" : "ready");
     setShowMismatchModal(false);
     onSaveDraft(visit.id, {
       visit_id: visit.id,
@@ -399,7 +437,7 @@ export function VisitFlow({
   ).filter((v) => v.id !== visit.id);
 
   return (
-    <section className="space-y-4">
+    <section className="voice-flow space-y-4">
       <button
         type="button"
         onClick={onBack}
@@ -783,25 +821,32 @@ export function VisitFlow({
           </div>
         </div>
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+        <div className="voice-capture-panel space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Voice Capture / Typed Fallback ({visit.programme.toUpperCase()})
+              <div className="voice-eyebrow">Voice note · {visit.programme.toUpperCase()}</div>
+              <h3 className="text-2xl font-bold text-white">
+                Tell me what happened
               </h3>
-              <p className="text-xs text-slate-600">
-                Push-to-talk only (no passive listening). Works offline via Manual Draft Entry.
+              <p className="text-sm text-slate-300">
+                Tap once, speak naturally, then review every field.
               </p>
             </div>
             <select
               aria-label="Speech recognition language"
               value={speechLang}
               onChange={(e) => setSpeechLang(e.target.value as "ml-IN" | "en-IN")}
-              className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium"
+              className="voice-language-select min-h-[44px] rounded-lg px-3 text-sm font-medium"
             >
               <option value="ml-IN">Malayalam (ml-IN)</option>
               <option value="en-IN">English India (en-IN)</option>
             </select>
+          </div>
+
+          <div className="voice-state-row" aria-live="polite">
+            <span className={`voice-state-dot voice-state-${captureState}`} aria-hidden="true" />
+            <span>{CAPTURE_STATE_LABELS[captureState]}</span>
+            {captureState === "listening" && <span className="voice-state-hint">Tap Stop when finished</span>}
           </div>
 
           {/* ASR Quality Gate (WER > 15% Demo Toggle + Timeout Recovery) */}
@@ -845,12 +890,12 @@ export function VisitFlow({
             </p>
           )}
 
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="voice-input-row flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
               disabled={!identityConfirmed || forceTypedFallback}
               onClick={handleTogglePushToTalk}
-              className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition ${
+              className={`voice-primary-button inline-flex min-h-[60px] items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white transition ${
                 !identityConfirmed || forceTypedFallback
                   ? "cursor-not-allowed bg-slate-300 text-slate-600"
                   : isListening
@@ -876,21 +921,21 @@ export function VisitFlow({
                   ? "Or type Malayalam/English observation here..."
                   : "Confirm identity above to unlock capture"
               }
-              className="min-h-[52px] flex-1 rounded-xl border border-slate-300 px-3 text-sm disabled:bg-slate-100"
+              className="voice-transcript-input min-h-[60px] flex-1 rounded-2xl px-4 text-sm disabled:bg-slate-100"
             />
 
             <button
               type="button"
               disabled={!identityConfirmed || !utterance.trim() || isExtracting}
               onClick={() => void handleExtract(utterance, "typed")}
-              className="min-h-[52px] rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white disabled:bg-slate-300"
+              className="voice-extract-button min-h-[60px] rounded-2xl px-4 py-3 text-sm font-bold text-white disabled:bg-slate-300"
             >
               {isExtracting ? "Extracting..." : "Extract Fields"}
             </button>
           </div>
 
           {speechStatus && (
-            <p className="text-xs font-medium text-teal-800">{speechStatus}</p>
+            <p className="voice-status text-xs font-medium">{speechStatus}</p>
           )}
           {extractNotice && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">
@@ -899,9 +944,9 @@ export function VisitFlow({
           )}
 
           {/* 3 Sample Utterance Chips for Judges */}
-          <div className="space-y-1.5 pt-1">
-            <div className="text-xs font-semibold text-slate-500">
-              Judge Quick-Test Sample Utterances:
+          <div className="voice-suggestions space-y-1.5 pt-1">
+            <div className="text-xs font-semibold">
+              Try a quick note
             </div>
             <div className="flex flex-wrap gap-2">
               {SAMPLE_UTTERANCES.map((sample) => (

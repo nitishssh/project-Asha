@@ -1,0 +1,358 @@
+{
+  "meta": {
+    "timestamp": "2026-11-30T19:46:27.317665",
+    "dry_run": true,
+    "evaluator": "score_wispr.py v1.0"
+  },
+  "summary": {
+    "total_utterances": 20,
+    "total_active_checks": 26,
+    "failed": 0,
+    "partial": 0,
+    "wer_percent": 0.0,
+    "gate_percent": 15.0,
+    "recommendation": "GO"
+  },
+  "results": [
+    {
+      "id": "A1",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "കുഞ്ഞിന്റെ ഭാരം രണ്ട് കിലോ എണ്ണൂറ് ഗ്രാം",
+      "utterance_english": "Baby's weight is two kilograms eight hundred grams",
+      "transcription": "2.8 kg",
+      "scores": {
+        "weight": "pass",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "pass",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "A2",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "weight two point nine kg",
+      "utterance_english": "weight two point nine kg",
+      "transcription": "2.9 kg",
+      "scores": {
+        "weight": "pass",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "pass",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "A3",
+      "category": "ssbsk",
+      "difficulty": "correction",
+      "utterance": "ഭാരം മൂന്ന് കിലോ ഇരുന്നൂറ് ഗ്രാം, correction, three point one kg",
+      "utterance_english": "Weight three kilograms two hundred grams, correction, three point one kg",
+      "transcription": "3.1 kg correction 3.1",
+      "scores": {
+        "weight": "pass",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "pass",
+        "negation": "n/a",
+        "correction": "pass",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "A4",
+      "category": "ssbsk",
+      "difficulty": "negation",
+      "utterance": "feeding difficulty illaa",
+      "utterance_english": "No feeding difficulty",
+      "transcription": "absent illaa",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "n/a",
+        "negation": "pass",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "A5",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "feeding problem undo",
+      "utterance_english": "Feeding problem is present",
+      "transcription": "present",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "n/a",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "n/a"
+      }
+    },
+    {
+      "id": "A6",
+      "category": "ssbsk",
+      "difficulty": "negation",
+      "utterance": "temperature normal, no fever",
+      "utterance_english": "Temperature normal, no fever",
+      "transcription": "no fever no",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "n/a",
+        "negation": "pass",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "A7",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "jaundice visible aanu, refer required",
+      "utterance_english": "Jaundice is visible, referral required",
+      "transcription": "jaundice",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "n/a",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "n/a"
+      }
+    },
+    {
+      "id": "A8",
+      "category": "ssbsk",
+      "difficulty": "negation",
+      "utterance": "cord stump dry aanu, no infection signs",
+      "utterance_english": "Cord stump is dry, no signs of infection",
+      "transcription": "dry no",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "n/a",
+        "negation": "pass",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "A9",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "mother breastfeeding, latch okay",
+      "utterance_english": "Mother is breastfeeding, latch is adequate",
+      "transcription": "breastfed",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "n/a",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "n/a"
+      }
+    },
+    {
+      "id": "A10",
+      "category": "ssbsk",
+      "difficulty": "baseline",
+      "utterance": "birth weight two kg fifty grams, today weight two three hundred",
+      "utterance_english": "Birth weight two kilograms fifty grams, today's weight two kilograms three hundred grams",
+      "transcription": "2.05 2.3 kg",
+      "scores": {
+        "weight": "pass",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "pass",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "B1",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "BP 140 by 90",
+      "utterance_english": "Blood pressure 140 over 90",
+      "transcription": "140 90 mmhg",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "pass",
+        "bp_diastolic": "pass",
+        "unit": "pass",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "B2",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "blood pressure നൂറ്റി ഇരുപത് by എൺപത്",
+      "utterance_english": "Blood pressure one hundred twenty by eighty",
+      "transcription": "120 80 mmhg",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "pass",
+        "bp_diastolic": "pass",
+        "unit": "pass",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "B3",
+      "category": "ncd",
+      "difficulty": "correction",
+      "utterance": "BP 160 slash 100, correction, 160 by 95",
+      "utterance_english": "BP 160 over 100, correction, 160 over 95",
+      "transcription": "160 95 mmhg correction 95",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "pass",
+        "bp_diastolic": "pass",
+        "unit": "pass",
+        "negation": "n/a",
+        "correction": "pass",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "B4",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "fasting sugar 110 mg per dl",
+      "utterance_english": "Fasting blood sugar 110 milligrams per decilitre",
+      "transcription": "110 mg/dl",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "pass",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "B5",
+      "category": "ncd",
+      "difficulty": "negation",
+      "utterance": "blood sugar illaa check cheythu",
+      "utterance_english": "Blood sugar was not checked",
+      "transcription": "not checked illaa",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "n/a",
+        "negation": "pass",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "B6",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "medication metformin 500 mg, morning only",
+      "utterance_english": "Medication metformin 500 milligrams, morning only",
+      "transcription": "metformin mg",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "pass",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "B7",
+      "category": "ncd",
+      "difficulty": "negation",
+      "utterance": "no chest pain, no breathlessness",
+      "utterance_english": "No chest pain, no breathlessness",
+      "transcription": "no chest pain no breathlessness no",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "n/a",
+        "negation": "pass",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "B8",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "referred to PHC for BP follow-up",
+      "utterance_english": "Referred to Primary Health Centre for blood pressure follow-up",
+      "transcription": "refer",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "n/a",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "n/a"
+      }
+    },
+    {
+      "id": "B9",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "weight 68 kg, BMI not calculated",
+      "utterance_english": "Weight 68 kilograms, BMI not calculated",
+      "transcription": "68 bmi not kg",
+      "scores": {
+        "weight": "pass",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "pass",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "pass"
+      }
+    },
+    {
+      "id": "B10",
+      "category": "ncd",
+      "difficulty": "baseline",
+      "utterance": "ഈ മാസം facility visit cheythu, next month again",
+      "utterance_english": "This month facility visit was done, again next month",
+      "transcription": "visit done next month",
+      "scores": {
+        "weight": "n/a",
+        "bp_systolic": "n/a",
+        "bp_diastolic": "n/a",
+        "unit": "n/a",
+        "negation": "n/a",
+        "correction": "n/a",
+        "overall": "n/a"
+      }
+    }
+  ]
+}

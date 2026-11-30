@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from backend.main import app
 from backend.routers.extraction import get_extractor
+import backend.routers.extraction as extraction_router
 
 
 @pytest.fixture
@@ -69,3 +70,17 @@ def test_extraction_checks_worker_assignment_and_programme(client, rural_headers
     ]:
         assert client.post("/api/v1/extract", headers=rural_headers,
                            json={**body, **changes}).status_code == status
+
+
+def test_extraction_rate_limit_returns_retryable_429(client, rural_headers, monkeypatch):
+    monkeypatch.setattr(extraction_router, "_RATE_LIMIT", 2)
+    extraction_router._extract_calls.clear()
+    body = {"programme": "newborn", "patient_reference": "SYN-NB-001", "utterance": "3.2 kg"}
+
+    assert client.post("/api/v1/extract", headers=rural_headers, json=body).status_code == 200
+    assert client.post("/api/v1/extract", headers=rural_headers, json=body).status_code == 200
+    limited = client.post("/api/v1/extract", headers=rural_headers, json=body)
+
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"]
+    assert limited.json()["detail"]["error"] == "extract_rate_limited"

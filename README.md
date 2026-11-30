@@ -14,7 +14,7 @@ Wispr hackathon MVP, followed by an 8–12-week validation pilot (subject to acc
 
 - **Android:** Kotlin + Jetpack Compose (minSdk 26, targetSdk 35)
 - **ASR:** Google Cloud Speech-to-Text or Whisper (Malayalam + English), backend-only
-- **Extraction:** Claude API (`claude-sonnet-4-6`, temperature 0, max_tokens 2048), backend-only
+- **Extraction:** OpenAI structured outputs (`gpt-4o-mini`) or Claude (`claude-sonnet-4-6`), backend-only; falls back to local rules without credentials
 - **TTS:** Android TextToSpeech API
 - **Backend:** FastAPI + SQLite (hackathon) → PostgreSQL (pilot)
 - **Offline:** Room DB with SQLCipher encryption, idempotent sync
@@ -24,7 +24,7 @@ Wispr hackathon MVP, followed by an 8–12-week validation pilot (subject to acc
 ```
 Android (push-to-talk) → AudioRecord (LINEAR16 WAV)
   → POST /api/v1/extract (FastAPI backend)
-    → GCP STT / Whisper → Claude extraction → validated JSON
+    → GCP STT / Whisper → OpenAI or Claude extraction → validated JSON
   → Android review + TTS readback → safety gates → confirm
   → Room DB (offline queue) → sync → mock connector (Simulation only)
 ```
@@ -47,7 +47,7 @@ python -m uvicorn backend.main:app --port 8080
 
 In another terminal, run `curl -fsS http://127.0.0.1:8080/api/v1/health`.
 Expect `{"status":"ok","product":"asha_voice_copilot","simulation_only":true}`.
-The scaffold starts without provider credentials.
+The scaffold starts without provider credentials. To use OpenAI extraction, set `OPENAI_API_KEY` and `ASHA_EXTRACTOR=openai` in the backend environment. Keep the key server-side and never put it in the PWA or Android client.
 
 See the **Implementation Quickstart** section in [`prd.md`](prd.md) for the ordered 5-step setup.
 

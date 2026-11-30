@@ -34,7 +34,7 @@ export interface ExtractedObservation {
 }
 
 /** Where a draft's fields came from. */
-export type ExtractorKind = "claude" | "rules" | "rules_fallback" | "on_device";
+export type ExtractorKind = "openai" | "claude" | "rules" | "rules_fallback" | "on_device";
 
 export interface ProposedAction {
   action_type: "referral" | "follow_up" | "escalate";

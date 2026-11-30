@@ -1,5 +1,11 @@
+from pathlib import Path
+
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+# Load local backend/.env for development. Production should inject env vars.
+load_dotenv(Path(__file__).with_name(".env"))
 
 from .routers import auth, connector, day_plan, drafts, extraction, forms, patients, personas, referrals, supervisor, sync, voice
 
@@ -12,6 +18,8 @@ app.add_middleware(
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:4173",
+        "http://127.0.0.1:3000",
+        "http://localhost:3000",
     ],
     allow_credentials=True,
     allow_methods=["*"],

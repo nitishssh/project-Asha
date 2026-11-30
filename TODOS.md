@@ -59,3 +59,10 @@ Why: Better UX for continuous observation documentation.
 Risk: HIGH — different ASR architecture, requires validation for Malayalam.
 Effort: human: L / CC: ~2h.
 Priority: P2 (after offline/quality baseline established).
+
+## T9 — Self-hosted Whisper/faster-whisper adapter
+What: Add a provider implementation behind the existing backend transcriber boundary and benchmark it against Google Speech-to-Text on the Malayalam–English fixture set.
+Why: Keep the product independent of Wispr Flow API availability, reduce vendor lock-in, and create a path toward privacy and cost control.
+Acceptance: Same transcript contract, timeout/error mapping, typed fallback preserved, WER gate measured, and no client-side provider credentials.
+Priority: P1 after the current demo ship.
+Depends on: Current ASR contract tests and benchmark fixtures.

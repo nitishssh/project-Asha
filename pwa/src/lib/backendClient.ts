@@ -1,5 +1,5 @@
 /**
- * Calls to the FastAPI backend for speech-to-text and Claude extraction.
+ * Calls to the FastAPI backend for speech-to-text and model extraction.
  * Every caller has an on-device fallback, so these functions throw BackendError
  * instead of returning partial results.
  */
@@ -49,7 +49,7 @@ export interface BackendExtraction {
 
 export interface Transcription {
   utterance: string;
-  transcriber: "google" | "simulation";
+  transcriber: "google" | "whisper" | "simulation";
   confidence: number | null;
 }
 
@@ -179,7 +179,12 @@ export async function transcribeOnServer(wav: Blob, fetchImpl: Fetch = fetch): P
   const body = await response.json();
   return {
     utterance: body.utterance,
-    transcriber: body.transcriber === "google" ? "google" : "simulation",
+    transcriber:
+      body.transcriber === "google"
+        ? "google"
+        : body.transcriber === "whisper"
+        ? "whisper"
+        : "simulation",
     confidence: body.confidence ?? null,
   };
 }

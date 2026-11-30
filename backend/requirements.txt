@@ -14,6 +14,7 @@ PyJWT>=2.10,<3.0
 
 # Claude extraction (backend-only; API key never ships in the APK)
 anthropic>=0.40,<1.0
+openai>=1.68,<3.0
 
 # ASR — Google Cloud Speech-to-Text (backend-only)
 google-cloud-speech>=2.28,<3.0

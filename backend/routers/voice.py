@@ -11,7 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from ..schemas.voice import AsrGateResponse, VoiceCaptureResponse
 from ..services.asr_gate import evaluate_asr_gate
 from ..services.audio_validator import AudioValidationError, validate_linear16_wav
-from ..services.transcriber import GoogleTranscriber, TranscriptionError, google_configured
+from ..services.transcriber import GoogleTranscriber, Transcriber, TranscriptionError, WhisperTranscriber, google_configured, whisper_configured
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/voice", tags=["voice"])
@@ -22,8 +22,19 @@ def _google_transcriber() -> GoogleTranscriber:
     return GoogleTranscriber()
 
 
-def get_transcriber() -> GoogleTranscriber | None:
+@lru_cache(maxsize=1)
+def _whisper_transcriber() -> WhisperTranscriber:
+    return WhisperTranscriber()
+
+
+def get_transcriber() -> Transcriber | None:
     """Google Speech-to-Text when credentials are configured, otherwise simulation."""
+    if whisper_configured():
+        try:
+            return _whisper_transcriber()
+        except Exception as exc:
+            logger.error("Whisper speech-to-text client could not start: %s", exc)
+            raise asr_failure(TranscriptionError("asr_unavailable")) from exc
     if not google_configured():
         return None
     try:
@@ -68,7 +79,7 @@ async def capture_voice_or_typed(
     typed_utterance: str | None = Form(default=None),
     simulate_timeout: bool = Form(default=False),
     audio_file: UploadFile | None = File(default=None),
-    transcriber: GoogleTranscriber | None = Depends(get_transcriber),
+    transcriber: Transcriber | None = Depends(get_transcriber),
 ) -> VoiceCaptureResponse:
     if simulate_timeout:
         raise HTTPException(
@@ -138,7 +149,7 @@ async def capture_voice_or_typed(
         input_mode="voice",
         utterance=transcript.text,
         source="spoken",
-        transcriber="google",
+        transcriber=transcriber.name if transcriber.name in {"google", "whisper"} else "google",
         confidence=transcript.confidence,
         language_code=transcript.language_code,
         wav_metadata=asdict(meta),

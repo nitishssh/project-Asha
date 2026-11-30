@@ -2,6 +2,17 @@
 
 Status: Draft for autoplan premise confirmation
 
+## Speech provider decision
+
+Decision: keep the implementation provider-neutral and do not make the product depend on a Wispr Flow SDK or API.
+
+- Ship the current Google Speech-to-Text adapter for the demo when credentials are configured.
+- Preserve typed fallback and simulation mode as first-class paths.
+- Add a follow-up adapter for self-hosted Whisper/faster-whisper and compare it with Google on the synthetic Malayalam–English evaluation set.
+- Keep provider credentials and model execution behind the backend; the client only sees the transcriber contract.
+- Make the primary and alternative Indian language codes environment-configurable; Malayalam-English remains the default demo configuration.
+- This is a follow-up implementation task, not a blocker for the current MVP ship.
+
 ## Premises
 
 - The immediate deliverable is a runnable backend foundation that teammates can use from a fresh checkout.

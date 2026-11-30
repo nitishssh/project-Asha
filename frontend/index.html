@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ASHA Voice Copilot</title>
+<style>body{font-family:system-ui,sans-serif;background:#f2f7f5;color:#17352b;max-width:960px;margin:auto;padding:22px}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}.brand{font-size:25px;font-weight:800}.tag{font-size:11px;background:#ddf2e7;color:#16734d;padding:7px 10px;border-radius:99px;font-weight:700}.grid{display:grid;grid-template-columns:310px 1fr;gap:18px}.card{background:#fff;padding:20px;border-radius:16px;border:1px solid #dceae3;box-shadow:0 4px 18px #103d2b0b}h2{margin-top:0;font-size:19px}button,input,textarea{font:inherit}button{background:#237b5b;color:white;border:0;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer}button.alt{background:#e8f2ee;color:#237b5b}input,textarea{box-sizing:border-box;width:100%;padding:11px;border:1px solid #cbdcd4;border-radius:9px;margin:5px 0 12px}textarea{min-height:105px}.item{padding:14px;border:1px solid #deebe5;border-radius:12px;margin:10px 0;cursor:pointer}.item:hover{border-color:#237b5b}.muted{color:#6a7f76;font-size:13px}.hidden{display:none}.pill{display:inline-block;background:#edf5f1;border-radius:99px;padding:4px 8px;font-size:12px}.review{background:#f3f8f5;padding:14px;border-radius:10px;white-space:pre-wrap;font-size:13px;margin:12px 0}.warning{color:#9a5a00;background:#fff5dd;padding:10px;border-radius:9px;font-size:13px}@media(max-width:700px){.grid{grid-template-columns:1fr}header{align-items:flex-start;gap:10px;flex-direction:column}}</style></head>
+<body><header><div><div class="brand">ASHA Voice Copilot</div><div class="muted">Speak once. Verify once. Keep the worker in control.</div></div><span class="tag">SYNTHETIC DATA · SIMULATION ONLY</span></header>
+<section id="login" class="card"><h2>ASHA worker login</h2><div class="muted">Use a demo persona to start the WisprFlow MVP.</div><label>Email</label><input id="email" value="asha.rural@example.demo"><label>Password</label><input id="password" type="password" value="demo-rural-123"><button onclick="login()">Sign in</button><p id="loginError" class="warning hidden"></p></section>
+<section id="app" class="hidden"><div class="grid"><aside class="card"><h2 id="worker"></h2><div class="muted">Today’s assigned work</div><div id="plan"></div><button class="alt" onclick="logout()">Sign out</button></aside><main class="card"><div id="empty"><h2>Select a visit</h2><p class="muted">Choose an assigned patient to confirm identity and capture a short observation.</p></div><div id="visit" class="hidden"><h2 id="patientName"></h2><div id="patientMeta" class="muted"></div><div id="identifiers" class="review"></div><label><input id="identity" type="checkbox" style="width:auto"> I confirm this is the correct patient</label><label>Programme</label><select id="programme" style="padding:10px;border:1px solid #cbdcd4;border-radius:9px"><option value="newborn">Maternal / newborn</option><option value="ncd">NCD follow-up</option></select><label>Speak or type a short observation</label><textarea id="utterance" placeholder="e.g. weight 3.2 kg feeding okay follow-up next week"></textarea><button onclick="review()">Create review draft</button><div id="reviewBox" class="hidden"></div></div></main></div></section>
+<script>const API='http://localhost:8080/api/v1';let token='',selected='';const $=id=>document.getElementById(id);const headers=()=>({'Authorization':'Bearer '+token,'Content-Type':'application/json'});
+async function login(){const r=await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value,password:$('password').value})});if(!r.ok){$('loginError').textContent='Invalid login';$('loginError').classList.remove('hidden');return}const d=await r.json();token=d.access_token;$('login').classList.add('hidden');$('app').classList.remove('hidden');$('worker').textContent=d.user.name;loadPlan()}
+async function loadPlan(){const d=await (await fetch(API+'/day-plan',{headers:headers()})).json();$('plan').innerHTML=d.items.map(i=>`<div class="item" onclick="openPatient('${i.patient_reference}')"><strong>${i.title}</strong><br><span class="muted">${i.due} · ${i.programme}</span><br><span class="pill">${i.priority}</span></div>`).join('')}
+async function openPatient(ref) {
+  selected = ref;
+  const response = await fetch(API + '/patients/' + ref, {headers: headers()});
+  if (selected !== ref) return;
+  if (!response.ok) { $('visit').classList.add('hidden'); alert('Could not open this assignment.'); return; }
+  const patient = await response.json();
+  if (selected !== ref) return;
+  $('empty').classList.add('hidden');
+  $('visit').classList.remove('hidden');
+  $('patientName').textContent = patient.name;
+  $('patientMeta').textContent = patient.age_or_stage + ' · ' + patient.village;
+  $('identifiers').textContent = 'Identity checks: ' + patient.identifiers.join(' · ');
+  $('programme').value = patient.programme;
+  $('programme').disabled = true;
+  $('identity').checked = false;
+  $('reviewBox').classList.add('hidden');
+  $('utterance').value = '';
+}
+async function review() {
+  if (!$('identity').checked) { alert('Confirm patient identity first.'); return; }
+  const payload = {programme: $('programme').value, patient_reference: selected, utterance: $('utterance').value};
+  const box = $('reviewBox');
+  box.classList.remove('hidden');
+  box.textContent = 'Preparing draft…';
+  try {
+    const response = await fetch(API + '/extract', {method: 'POST', headers: headers(), body: JSON.stringify(payload)});
+    if (!response.ok) throw new Error('Could not prepare draft.');
+    const draft = await response.json();
+    if (selected !== payload.patient_reference) return;
+    const preview = document.createElement('pre');
+    preview.className = 'review';
+    preview.textContent = JSON.stringify(draft.fields, null, 2);
+    box.replaceChildren(preview);
+    if (draft.missing_required_fields.length) {
+      box.append('Update the observation and review again. Missing: ' + draft.missing_required_fields.join(', '));
+      return;
+    }
+    const button = document.createElement('button');
+    button.textContent = 'Confirm reviewed visit';
+    button.onclick = async () => {
+      if (selected !== payload.patient_reference || !$('identity').checked || $('utterance').value !== payload.utterance) {
+        alert('Review the current observation and identity before confirming.');
+        return;
+      }
+      button.disabled = true;
+      await confirmDraft(payload, draft.fields);
+    };
+    box.append(button);
+  } catch (error) {
+    if (selected === payload.patient_reference) box.textContent = error.message;
+  }
+}
+async function confirmDraft(payload, fields) {
+  try {
+    const result = await fetch(API + '/visits/draft', {
+      method: 'POST', headers: headers(), body: JSON.stringify({...payload, identity_confirmed: true, fields})
+    });
+    if (!result.ok) throw new Error('Could not save the draft.');
+    const draft = await result.json();
+    const confirmation = await fetch(API + '/visits/' + draft.id + '/confirm', {
+      method: 'POST', headers: headers(),
+      body: JSON.stringify({identity_confirmed: true, critical_fields_confirmed: true})
+    });
+    if (!confirmation.ok) throw new Error('The draft was saved, but confirmation failed.');
+    if (selected === payload.patient_reference) $('reviewBox').textContent = 'Visit confirmed · simulation only';
+  } catch (error) {
+    if (selected === payload.patient_reference) $('reviewBox').textContent = error.message;
+  }
+}
+function logout(){token='';location.reload()}</script></body></html>

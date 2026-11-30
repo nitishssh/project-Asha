@@ -1,3 +1,197 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  :root {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #17202a;
+    background: #f5f7f6;
+  }
+
+  body {
+    min-width: 320px;
+    background:
+      radial-gradient(circle at 12% 0%, rgba(214, 244, 231, 0.7), transparent 32rem),
+      #f5f7f6;
+  }
+}
+
+@layer components {
+  .voice-capture-panel {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(159, 177, 166, 0.36);
+    border-radius: 28px;
+    padding: 1.35rem;
+    color: white;
+    background:
+      radial-gradient(circle at 86% 16%, rgba(95, 255, 183, 0.18), transparent 12rem),
+      linear-gradient(135deg, #142b2b 0%, #0d1b22 58%, #101a25 100%);
+    box-shadow: 0 20px 55px rgba(19, 42, 39, 0.18);
+  }
+
+  .voice-capture-panel::after {
+    position: absolute;
+    right: -3rem;
+    bottom: -4rem;
+    width: 13rem;
+    height: 13rem;
+    border: 1px solid rgba(115, 255, 194, 0.12);
+    border-radius: 999px;
+    content: "";
+    box-shadow: 0 0 0 1.5rem rgba(115, 255, 194, 0.035), 0 0 0 3rem rgba(115, 255, 194, 0.025);
+    pointer-events: none;
+  }
+
+  .voice-eyebrow {
+    margin-bottom: 0.35rem;
+    color: #7df5bc;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .voice-language-select {
+    position: relative;
+    z-index: 1;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #effff7;
+    background: rgba(255, 255, 255, 0.09);
+  }
+
+  .voice-input-row {
+    position: relative;
+    z-index: 1;
+    margin-top: 0.75rem;
+  }
+
+  .voice-state-row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 1.5rem;
+    color: #f2fff8;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+
+  .voice-state-hint {
+    color: #aabbb5;
+    font-weight: 500;
+  }
+
+  .voice-state-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: #8dffd0;
+    box-shadow: 0 0 0 4px rgba(141, 255, 208, 0.11);
+  }
+
+  .voice-state-listening {
+    animation: voice-pulse 1.35s ease-in-out infinite;
+    background: #ffcc66;
+    box-shadow: 0 0 0 5px rgba(255, 204, 102, 0.14);
+  }
+
+  .voice-state-processing,
+  .voice-state-extracting {
+    background: #8fc4ff;
+  }
+
+  .voice-state-needs_review {
+    background: #ffcc66;
+  }
+
+  .voice-state-error {
+    background: #ff8f8f;
+  }
+
+  .voice-state-offline {
+    background: #ffcc66;
+  }
+
+  @keyframes voice-pulse {
+    0%, 100% { transform: scale(1); opacity: 0.75; }
+    50% { transform: scale(1.3); opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .voice-state-listening { animation: none; }
+    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+  }
+
+  .voice-primary-button {
+    min-width: 10.5rem;
+    border: 1px solid #8dffd0;
+    color: #092119;
+    background: #8dffd0;
+    box-shadow: 0 10px 25px rgba(95, 255, 183, 0.18);
+  }
+
+  .voice-primary-button:hover {
+    background: #b4ffe0;
+  }
+
+  .voice-primary-button:disabled {
+    border-color: transparent;
+    background: #5b6b67;
+    color: #d4ded9;
+    box-shadow: none;
+  }
+
+  .voice-transcript-input {
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f7fffb;
+    background: rgba(255, 255, 255, 0.08);
+    outline: none;
+  }
+
+  .voice-transcript-input::placeholder {
+    color: #aabbb5;
+  }
+
+  .voice-transcript-input:focus {
+    border-color: #8dffd0;
+    box-shadow: 0 0 0 3px rgba(141, 255, 208, 0.12);
+  }
+
+  .voice-extract-button {
+    position: relative;
+    z-index: 1;
+    background: #2d8f70;
+  }
+
+  .voice-extract-button:hover {
+    background: #3ca982;
+  }
+
+  .voice-status {
+    position: relative;
+    z-index: 1;
+    border-left: 2px solid #8dffd0;
+    padding-left: 0.7rem;
+    color: #bfffe4;
+  }
+
+  .voice-suggestions {
+    position: relative;
+    z-index: 1;
+    color: #aabbb5;
+  }
+
+  .voice-suggestions button {
+    border-color: rgba(141, 255, 208, 0.28);
+    color: #c6fce2;
+    background: rgba(141, 255, 208, 0.08);
+  }
+
+  .voice-suggestions button:hover {
+    background: rgba(141, 255, 208, 0.17);
+  }
+}

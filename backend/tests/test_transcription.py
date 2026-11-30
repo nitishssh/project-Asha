@@ -6,7 +6,7 @@ from google.api_core import exceptions as gexc
 
 from backend.main import app
 from backend.routers.voice import get_transcriber
-from backend.services.transcriber import GoogleTranscriber, google_configured
+from backend.services.transcriber import GoogleTranscriber, configured_languages, google_configured
 from backend.tests.test_voice_capture import _build_valid_wav
 
 WAV = _build_valid_wav(b"\x00\x01" * 16_000)
@@ -109,7 +109,6 @@ def test_asr_selection(monkeypatch, tmp_path):
     for name in ("ASHA_ASR", "GOOGLE_APPLICATION_CREDENTIALS"):
         monkeypatch.delenv(name, raising=False)
     assert google_configured() is False
-
     monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(tmp_path / "missing.json"))
     assert google_configured() is False
 
@@ -118,6 +117,18 @@ def test_asr_selection(monkeypatch, tmp_path):
 
     monkeypatch.setenv("ASHA_ASR", "none")
     assert google_configured() is False
+
+
+def test_indian_language_configuration_is_selectable(monkeypatch):
+    monkeypatch.setenv("ASHA_PRIMARY_LANGUAGE", "hi-IN")
+    monkeypatch.setenv("ASHA_ALTERNATIVE_LANGUAGES", "en-IN,ta-IN")
+    assert configured_languages() == ("hi-IN", ["en-IN", "ta-IN"])
+
+
+def test_unknown_language_configuration_is_rejected(monkeypatch):
+    monkeypatch.setenv("ASHA_PRIMARY_LANGUAGE", "fr-FR")
+    with pytest.raises(ValueError, match="Unsupported Indian primary language"):
+        configured_languages()
 
 
 def test_broken_credentials_return_typed_fallback(monkeypatch):

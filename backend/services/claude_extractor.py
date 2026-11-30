@@ -30,6 +30,20 @@ SKIPPED_TYPES = {"date"}
 DEFAULT_MODEL = "claude-sonnet-4-6"
 DEFAULT_MAX_TOKENS = 2048
 
+_INJECTION_PATTERNS = (
+    re.compile(r"(?im)^\s*(?:system|developer|assistant|user)\s*:\s*"),
+    re.compile(r"(?is)<\/?(?:system|developer|assistant|user)>"),
+    re.compile(r"(?i)\b(?:ignore|disregard|override)\s+(?:all\s+)?(?:previous|prior|above|system|developer)\s+(?:instructions?|rules?)\b"),
+)
+
+
+def sanitize_utterance(utterance: str) -> str:
+    """Neutralize common instruction markers while preserving clinical content."""
+    sanitized = utterance
+    for pattern in _INJECTION_PATTERNS:
+        sanitized = pattern.sub("[redacted]", sanitized)
+    return sanitized
+
 SYSTEM_PROMPT = """\
 You turn a community health worker's (ASHA's) spoken visit note into form fields.
 Notes are in Malayalam mixed with English medical terms, and may spell numbers out in words.
@@ -160,6 +174,7 @@ class ClaudeExtractor:
 
     def extract(self, programme: str, utterance: str) -> ExtractionResult:
         template = load_template(programme)
+        safe_utterance = sanitize_utterance(utterance)
         request: dict[str, Any] = {
             "model": self.model,
             "max_tokens": self.max_tokens,
@@ -168,7 +183,7 @@ class ClaudeExtractor:
                 "text": f"{SYSTEM_PROMPT}\nForm fields:\n{describe_fields(template)}",
                 "cache_control": {"type": "ephemeral"},
             }],
-            "messages": [{"role": "user", "content": f"<utterance>\n{utterance}\n</utterance>"}],
+            "messages": [{"role": "user", "content": f"<utterance>\n{safe_utterance}\n</utterance>"}],
             "output_format": ProposedExtraction,
         }
         if self.temperature is not None:
@@ -187,7 +202,7 @@ class ClaudeExtractor:
 
         if response.stop_reason != "end_turn" or response.parsed_output is None:
             raise ExtractionUnavailable(f"stop_reason_{response.stop_reason}")
-        return validate(programme, utterance, response.parsed_output)
+        return validate(programme, safe_utterance, response.parsed_output)
 
 
 def claude_configured() -> bool:
