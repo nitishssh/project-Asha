@@ -55,7 +55,7 @@ interface VisitFlowProps {
     draft: ExtractionDraft,
     createReferral: boolean,
     referralSummary: string
-  ) => { receiptMessage: string; queuedOffline: boolean };
+  ) => { receiptMessage: string; queuedOffline: boolean; failedSync?: boolean };
 }
 
 interface SpeechRecognitionEventLike {
@@ -126,6 +126,7 @@ export function VisitFlow({
   const [submitResult, setSubmitResult] = useState<{
     receiptMessage: string;
     queuedOffline: boolean;
+    failedSync?: boolean;
   } | null>(null);
 
   const [isExtracting, setIsExtracting] = useState(false);
@@ -1341,9 +1342,11 @@ export function VisitFlow({
           {submitResult && (
             <div
               className={`rounded-xl border p-4 text-sm space-y-2 ${
-                submitResult.queuedOffline
-                  ? "border-amber-300 bg-amber-50 text-amber-950"
-                  : "border-emerald-300 bg-emerald-50 text-emerald-950"
+                submitResult.failedSync
+                  ? "border-rose-300 bg-rose-50 text-rose-950"
+                  : submitResult.queuedOffline
+                    ? "border-amber-300 bg-amber-50 text-amber-950"
+                    : "border-emerald-300 bg-emerald-50 text-emerald-950"
               }`}
             >
               <div className="flex items-center gap-2 font-bold">

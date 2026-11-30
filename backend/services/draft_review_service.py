@@ -58,6 +58,7 @@ class DraftReviewService:
 
     def __init__(self) -> None:
         self._drafts: dict[str, DraftReviewResponse] = {}
+        self._draft_timestamps: dict[str, str] = {}
 
     def _load_expected_fields(self, programme: str) -> list[dict[str, Any]]:
         path = _TEMPLATE_PATHS.get(programme)
@@ -152,7 +153,21 @@ class DraftReviewService:
             edit_history=[],
         )
         self._drafts[draft.draft_id] = draft
+        self._draft_timestamps[draft.draft_id] = datetime.now(timezone.utc).isoformat()
         return draft
+
+    def list_drafts(self, worker_id: str) -> list[DraftReviewResponse]:
+        """Return all drafts created by the given worker, newest first."""
+        drafts = [d for d in self._drafts.values() if d.worker_id == worker_id]
+        drafts.sort(
+            key=lambda d: self._draft_timestamps.get(d.draft_id, ""),
+            reverse=True,
+        )
+        return drafts
+
+    def get_draft_updated_at(self, draft_id: str) -> str | None:
+        """Return the last-updated UTC timestamp for a draft if tracked."""
+        return self._draft_timestamps.get(draft_id)
 
     def get_draft(self, draft_id: str) -> DraftReviewResponse:
         draft = self._drafts.get(draft_id)
@@ -279,4 +294,5 @@ class DraftReviewService:
             }
         )
         self._drafts[draft_id] = updated_draft
+        self._draft_timestamps[draft_id] = now_utc
         return updated_draft

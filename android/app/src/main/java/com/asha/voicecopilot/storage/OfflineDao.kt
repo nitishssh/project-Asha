@@ -20,6 +20,9 @@ interface OfflineDao {
     @Query("SELECT * FROM visit WHERE workerId = :workerId AND status = 'draft_local' ORDER BY updatedAt DESC")
     suspend fun getDraftVisits(workerId: String): List<VisitEntity>
 
+    @Query("SELECT * FROM visit WHERE workerId = :workerId ORDER BY updatedAt DESC")
+    suspend fun getVisitsForWorker(workerId: String): List<VisitEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertObservations(observations: List<ObservationEntity>)
 
@@ -28,4 +31,13 @@ interface OfflineDao {
 
     @Query("SELECT * FROM sync_job WHERE status = 'queued_offline' ORDER BY createdAt ASC")
     suspend fun getPendingSyncJobs(): List<SyncJobEntity>
+
+    @Query("SELECT * FROM sync_job WHERE status = 'simulation_failed' ORDER BY createdAt ASC")
+    suspend fun getFailedSyncJobs(): List<SyncJobEntity>
+
+    @Query("SELECT * FROM sync_job ORDER BY createdAt DESC")
+    suspend fun getAllSyncJobs(): List<SyncJobEntity>
+
+    @Query("UPDATE sync_job SET status = :status WHERE id = :jobId")
+    suspend fun updateSyncJobStatus(jobId: String, status: String)
 }

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routers import auth, connector, day_plan, drafts, extraction, forms, patients, personas, referrals, supervisor, sync, voice
+from .routers import auth, connector, day_plan, day_summary, drafts, extraction, forms, patients, personas, referrals, supervisor, sync, voice
 
 
 app = FastAPI(title="ASHA Voice Copilot API")
@@ -31,6 +31,7 @@ for router in (
     voice.router,
     personas.router,
     referrals.router,
+    day_summary.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

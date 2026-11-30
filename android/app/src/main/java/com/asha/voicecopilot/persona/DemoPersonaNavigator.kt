@@ -90,6 +90,19 @@ class DemoPersonaNavigator {
         return state
     }
 
+    fun openDaySummary(): NavigationState {
+        val persona = state.activePersona
+            ?: throw IllegalStateException("No active persona selected.")
+        require(persona.role == PersonaRole.ASHA) {
+            "Day summary is only available for ASHA personas."
+        }
+        state = state.copy(
+            currentScreen = AppScreen.DAY_SUMMARY,
+            tapCountFromAppOpen = state.tapCountFromAppOpen + 1
+        )
+        return state
+    }
+
     fun resetToDemoEntry(): NavigationState {
         state = NavigationState()
         return state

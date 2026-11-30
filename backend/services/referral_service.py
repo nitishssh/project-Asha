@@ -144,6 +144,16 @@ class ReferralService:
             referrals=visible,
         )
 
+    def list_referrals_by_asha(self, asha_persona_id: str) -> list[ReferralRecordResponse]:
+        """Return all referrals originated by the given ASHA persona, newest first."""
+        routed = [
+            r
+            for r in self._referrals.values()
+            if r.asha_persona_id == asha_persona_id
+        ]
+        routed.sort(key=lambda r: r.created_at_utc, reverse=True)
+        return routed
+
     def get_referral(self, referral_id: str) -> ReferralRecordResponse:
         record = self._referrals.get(referral_id)
         if record is None:
