@@ -230,10 +230,22 @@ class DraftReviewActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(8), dp(10), dp(8))
+                background = rounded(Color.rgb(13, 36, 45), 14)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dp(5)
+                    bottomMargin = dp(5)
+                }
             }
             row.addView(TextView(this).apply {
                 text = listOf(field.label, field.displayValue.replace('_', ' '), unit)
                     .filter(String::isNotBlank).joinToString(" · ")
+                textSize = 16f
+                setTextColor(Color.rgb(247, 250, 249))
+                maxLines = 3
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             if (!confirmed) row.addView(editButton { editField(draft, field) }.apply {
                 contentDescription = "Edit ${field.label}"
@@ -286,10 +298,17 @@ class DraftReviewActivity : Activity() {
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
         text = label
         setTextColor(Color.rgb(143, 209, 194))
-        background = rounded(Color.rgb(17, 40, 49), 16)
-        minHeight = dp(48)
+        background = roundedStroke(Color.rgb(17, 48, 58), Color.rgb(50, 92, 99), 16)
+        minHeight = dp(54)
         textSize = 15f
         setPadding(dp(12), 0, dp(12), 0)
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(6)
+            bottomMargin = dp(6)
+        }
         setOnClickListener { action() }
     }
 
@@ -297,10 +316,13 @@ class DraftReviewActivity : Activity() {
         text = "Edit"
         textSize = 13f
         setTextColor(Color.rgb(143, 209, 194))
-        background = rounded(Color.rgb(17, 40, 49), 12)
-        minHeight = dp(40)
-        minimumWidth = dp(72)
+        background = roundedStroke(Color.rgb(7, 22, 31), Color.rgb(79, 139, 132), 12)
+        minHeight = dp(42)
+        minimumWidth = dp(78)
         setPadding(dp(8), 0, dp(8), 0)
+        layoutParams = LinearLayout.LayoutParams(dp(82), dp(44)).apply {
+            leftMargin = dp(10)
+        }
         setOnClickListener { action() }
     }
 
@@ -309,6 +331,10 @@ class DraftReviewActivity : Activity() {
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun roundedStroke(color: Int, stroke: Int, radius: Int) = rounded(color, radius).apply {
+        setStroke(dp(1), stroke)
     }
 
     private fun onCaptureAction() {
