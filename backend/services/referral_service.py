@@ -1,8 +1,11 @@
 from datetime import datetime, timezone
+import json
+import sqlite3
 from uuid import uuid4
 
 from fastapi import HTTPException, status
 
+from ..db import Database, get_database
 from ..mock_connectors import MockConnector, SimulationStatus, simulate
 from ..schemas.referrals import (
     AnmInboxResponse,
@@ -43,8 +46,67 @@ def _cap6_error(
 class ReferralService:
     """Manages explicitly approved ASHA referrals and ANM inbox status transitions."""
 
-    def __init__(self) -> None:
-        self._referrals: dict[str, ReferralRecordResponse] = {}
+    def __init__(self, db: Database | None = None) -> None:
+        self._db = db or get_database()
+
+    def _insert(self, record: ReferralRecordResponse) -> None:
+        with self._db.transaction() as conn:
+            conn.execute(
+                """INSERT INTO referral (id, visit_id, asha_persona_id, recipient_anm_id, patient_ref,
+                       programme, urgency, referral_reason, reviewed_observations, status,
+                       simulation_receipt, created_at_utc, updated_at_utc)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (record.referral_id, record.visit_id, record.asha_persona_id, record.recipient_anm_id,
+                 record.patient_ref, record.programme, record.urgency, record.referral_reason,
+                 json.dumps(record.reviewed_observations, ensure_ascii=False), record.status,
+                 json.dumps(record.simulation_receipt), record.created_at_utc, record.updated_at_utc),
+            )
+            for event in record.status_history:
+                self._insert_event(conn, record.referral_id, event)
+
+    @staticmethod
+    def _insert_event(conn: sqlite3.Connection, referral_id: str, event: StatusTransitionEvent) -> None:
+        conn.execute(
+            """INSERT INTO referral_event (referral_id, from_status, to_status, actor_id, actor_role,
+                   note, timestamp_utc) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (referral_id, event.from_status, event.to_status, event.actor_id, event.actor_role,
+             event.note, event.timestamp_utc),
+        )
+
+    def _load(self, where: str, params: tuple) -> list[ReferralRecordResponse]:
+        """Load referrals matching a fixed WHERE clause (never built from user input)."""
+        with self._db.reading() as conn:
+            rows = conn.execute(f"SELECT * FROM referral WHERE {where} ORDER BY created_at_utc DESC, rowid DESC", params).fetchall()
+            events: dict[str, list[StatusTransitionEvent]] = {row["id"]: [] for row in rows}
+            if rows:
+                marks = ", ".join("?" for _ in rows)
+                for e in conn.execute(
+                    f"SELECT * FROM referral_event WHERE referral_id IN ({marks}) ORDER BY id",
+                    tuple(events),
+                ):
+                    events[e["referral_id"]].append(StatusTransitionEvent(
+                        from_status=e["from_status"], to_status=e["to_status"], actor_id=e["actor_id"],
+                        actor_role=e["actor_role"], note=e["note"], timestamp_utc=e["timestamp_utc"],
+                    ))
+        return [
+            ReferralRecordResponse(
+                referral_id=row["id"],
+                visit_id=row["visit_id"],
+                asha_persona_id=row["asha_persona_id"],
+                recipient_anm_id=row["recipient_anm_id"],
+                patient_ref=row["patient_ref"],
+                programme=row["programme"],
+                urgency=row["urgency"],
+                referral_reason=row["referral_reason"],
+                reviewed_observations=json.loads(row["reviewed_observations"]),
+                status=row["status"],
+                status_history=events[row["id"]],
+                simulation_receipt=json.loads(row["simulation_receipt"]),
+                created_at_utc=row["created_at_utc"],
+                updated_at_utc=row["updated_at_utc"],
+            )
+            for row in rows
+        ]
 
     def create_referral(self, req: CreateReferralRequest) -> ReferralRecordResponse:
         if not req.explicit_asha_approval:
@@ -105,7 +167,7 @@ class ReferralService:
             created_at_utc=now_utc,
             updated_at_utc=now_utc,
         )
-        self._referrals[referral_id] = record
+        self._insert(record)
         return record
 
     def get_anm_inbox(
@@ -113,11 +175,7 @@ class ReferralService:
         anm_persona_id: str,
         status_filter: ReferralStatus | None = None,
     ) -> AnmInboxResponse:
-        routed = [
-            r
-            for r in self._referrals.values()
-            if r.recipient_anm_id == anm_persona_id
-        ]
+        routed = self._load("recipient_anm_id = ?", (anm_persona_id,))
         counts_by_status = {
             "pending_ack": 0,
             "acknowledged": 0,
@@ -134,7 +192,7 @@ class ReferralService:
             if status_filter is not None
             else routed
         )
-        visible.sort(key=lambda r: r.created_at_utc, reverse=True)
+        # Already newest first from _load; ties on created_at_utc fall back to insertion order.
 
         return AnmInboxResponse(
             anm_persona_id=anm_persona_id,
@@ -145,7 +203,8 @@ class ReferralService:
         )
 
     def get_referral(self, referral_id: str) -> ReferralRecordResponse:
-        record = self._referrals.get(referral_id)
+        found = self._load("id = ?", (referral_id,))
+        record = found[0] if found else None
         if record is None:
             raise _cap6_error(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -157,6 +216,16 @@ class ReferralService:
         return record
 
     def transition_status(
+        self,
+        referral_id: str,
+        req: TransitionReferralStatusRequest,
+    ) -> ReferralRecordResponse:
+        # One transaction from reading the current status to writing the new one, so
+        # two concurrent updates cannot both pass the transition check.
+        with self._db.transaction():
+            return self._transition_status(referral_id, req)
+
+    def _transition_status(
         self,
         referral_id: str,
         req: TransitionReferralStatusRequest,
@@ -187,16 +256,15 @@ class ReferralService:
             if req.new_status == "closed" and req.outcome_note
             else req.note
         )
-        updated_history = list(record.status_history) + [
-            StatusTransitionEvent(
-                from_status=record.status,
-                to_status=req.new_status,
-                actor_id=req.anm_persona_id,
-                actor_role="anm",
-                note=event_note,
-                timestamp_utc=now_utc,
-            )
-        ]
+        event = StatusTransitionEvent(
+            from_status=record.status,
+            to_status=req.new_status,
+            actor_id=req.anm_persona_id,
+            actor_role="anm",
+            note=event_note,
+            timestamp_utc=now_utc,
+        )
+        updated_history = list(record.status_history) + [event]
 
         updated = record.model_copy(
             update={
@@ -205,5 +273,10 @@ class ReferralService:
                 "updated_at_utc": now_utc,
             }
         )
-        self._referrals[referral_id] = updated
+        with self._db.transaction() as conn:
+            conn.execute(
+                "UPDATE referral SET status = ?, updated_at_utc = ? WHERE id = ?",
+                (req.new_status, now_utc, referral_id),
+            )
+            self._insert_event(conn, referral_id, event)
         return updated
