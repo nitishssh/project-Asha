@@ -2,6 +2,9 @@ package com.asha.voicecopilot.review
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -22,12 +25,16 @@ private const val STALL_TIMEOUT_MS = 3_000L
 class DraftReviewActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var speech: AndroidReadbackSpeech
+    private lateinit var capture: AndroidSpeechCapture
     private lateinit var readback: MeasurementReadback
     private lateinit var scroll: ScrollView
     private lateinit var content: LinearLayout
     private lateinit var availabilityNotice: TextView
     private lateinit var review: LinearLayout
+    private lateinit var introPanel: LinearLayout
     private var timeout: Runnable? = null
+    private var captureState = "ready"
+    private lateinit var captureAction: TextView
 
     private data class RetainedReview(
         val draft: StructuredDraftState?,
@@ -37,7 +44,13 @@ class DraftReviewActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "Measurement review"
+        title = "Asha Voice"
+        actionBar?.hide()
+        window.statusBarColor = Color.rgb(7, 22, 31)
+        window.navigationBarColor = Color.rgb(7, 22, 31)
+        window.navigationBarDividerColor = Color.rgb(7, 22, 31)
+        window.isNavigationBarContrastEnforced = false
+        window.decorView.setBackgroundColor(Color.rgb(7, 22, 31))
         speech = AndroidReadbackSpeech(
             this,
             onAvailability = { readback.updateSpeechAvailability(it) },
@@ -45,9 +58,22 @@ class DraftReviewActivity : Activity() {
             onComplete = { readback.complete(it) },
             onFailure = { readback.failed(it) }
         )
+        capture = AndroidSpeechCapture(
+            this,
+            onState = { state -> captureState = state; updateCaptureAction() },
+            onTranscript = { transcript -> availabilityNotice.text = "Heard:  $transcript"; availabilityNotice.visibility = View.VISIBLE },
+            onError = { message -> captureState = "error"; availabilityNotice.text = message; availabilityNotice.visibility = View.VISIBLE; updateCaptureAction() }
+        )
         readback = MeasurementReadback(speech, ::restartTimeout, ::renderReview)
-        content = column().apply { setPadding(dp(16), dp(16), dp(16), dp(20)) }
-        scroll = ScrollView(this).apply { addView(content) }
+        content = column().apply {
+            setPadding(dp(20), dp(20), dp(20), dp(28))
+            setBackgroundColor(Color.rgb(7, 22, 31))
+        }
+        scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(7, 22, 31))
+            isFillViewport = true
+            addView(content)
+        }
         scroll.setOnApplyWindowInsetsListener { view, insets ->
             view.setPadding(
                 insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
@@ -58,21 +84,62 @@ class DraftReviewActivity : Activity() {
         setContentView(scroll)
 
         val retained = lastNonConfigurationInstance as? RetainedReview
-        content.addView(TextView(this).apply {
-            textSize = 20f
-            text = "Simulation only"
+        introPanel = column()
+        content.addView(introPanel)
+        introPanel.addView(TextView(this).apply {
+            text = "ASHA VOICE"
+            textSize = 13f
+            setTextColor(Color.rgb(143, 209, 194))
+            letterSpacing = .16f
+            setTypeface(null, Typeface.BOLD)
         })
-        content.addView(Switch(this).apply {
+        introPanel.addView(TextView(this).apply {
+            text = "Speak naturally.\nWe’ll structure the visit."
+            textSize = 30f
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(18), 0, dp(8))
+        })
+        introPanel.addView(TextView(this).apply {
+            text = "Voice-first capture for every field visit"
+            textSize = 15f
+            setTextColor(Color.rgb(166, 185, 192))
+        })
+        introPanel.addView(TextView(this).apply {
+            text = "●  READY TO CAPTURE"
+            textSize = 12f
+            setTextColor(Color.rgb(143, 209, 194))
+            setPadding(0, dp(24), 0, dp(12))
+        })
+        captureAction = TextView(this).apply {
+            text = "Load demo visit"
+            gravity = android.view.Gravity.CENTER
+            textSize = 20f
+            setTextColor(Color.rgb(7, 22, 31))
+            background = rounded(Color.rgb(143, 209, 194), 24)
+            setPadding(0, dp(18), 0, dp(18))
+            setOnClickListener { onCaptureAction() }
+        }
+        introPanel.addView(captureAction)
+        introPanel.addView(TextView(this).apply {
+            text = "Loads a synthetic visit for review"
+            gravity = android.view.Gravity.CENTER
+            textSize = 13f
+            setTextColor(Color.rgb(166, 185, 192))
+            setPadding(0, dp(12), 0, dp(18))
+        })
+        introPanel.addView(Switch(this).apply {
             text = "Silent mode for this session"
+            setTextColor(Color.WHITE)
             isChecked = retained?.silent == true
             setOnCheckedChangeListener { _, checked -> readback.setSilent(checked) }
         })
         availabilityNotice = TextView(this).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        content.addView(availabilityNotice)
-        content.addView(button("Open newborn draft") { openSample("ssbsk") })
-        content.addView(button("Open NCD draft") { openSample("ncd") })
+        introPanel.addView(availabilityNotice)
+        introPanel.addView(button("Open newborn draft") { openSample("ssbsk") })
+        introPanel.addView(button("Open NCD draft") { openSample("ncd") })
         review = column()
         content.addView(review)
 
@@ -84,6 +151,7 @@ class DraftReviewActivity : Activity() {
             }
         }
         renderReview()
+        updateCaptureAction()
     }
 
     override fun onRetainNonConfigurationInstance(): Any =
@@ -97,6 +165,7 @@ class DraftReviewActivity : Activity() {
     override fun onDestroy() {
         restartTimeout(null)
         speech.close()
+        capture.close()
         super.onDestroy()
     }
 
@@ -123,7 +192,9 @@ class DraftReviewActivity : Activity() {
         availabilityNotice.visibility = if (availabilityNotice.text.isEmpty()) View.GONE else View.VISIBLE
         val offset = scroll.scrollY
         review.removeAllViews()
-        val draft = readback.draft ?: return
+        val draft = readback.draft
+        introPanel.visibility = if (draft == null) View.VISIBLE else View.GONE
+        if (draft == null) return
         val confirmed = readback.state == ReadbackState.CONFIRMED
         val status = when (readback.state) {
             ReadbackState.IDLE -> ""
@@ -159,12 +230,24 @@ class DraftReviewActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(8), dp(10), dp(8))
+                background = rounded(Color.rgb(13, 36, 45), 14)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dp(5)
+                    bottomMargin = dp(5)
+                }
             }
             row.addView(TextView(this).apply {
                 text = listOf(field.label, field.displayValue.replace('_', ' '), unit)
                     .filter(String::isNotBlank).joinToString(" · ")
+                textSize = 16f
+                setTextColor(Color.rgb(247, 250, 249))
+                maxLines = 3
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            if (!confirmed) row.addView(button("Edit") { editField(draft, field) }.apply {
+            if (!confirmed) row.addView(editButton { editField(draft, field) }.apply {
                 contentDescription = "Edit ${field.label}"
             })
             review.addView(row)
@@ -177,6 +260,7 @@ class DraftReviewActivity : Activity() {
                 isEnabled = readback.canConfirm
             })
         }
+        styleReview(review)
         scroll.post { scroll.scrollTo(0, offset) }
     }
 
@@ -213,9 +297,75 @@ class DraftReviewActivity : Activity() {
 
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
         text = label
-        minHeight = dp(48)
+        setTextColor(Color.rgb(143, 209, 194))
+        background = roundedStroke(Color.rgb(17, 48, 58), Color.rgb(50, 92, 99), 16)
+        minHeight = dp(54)
+        textSize = 15f
+        setPadding(dp(12), 0, dp(12), 0)
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(6)
+            bottomMargin = dp(6)
+        }
+        setOnClickListener { action() }
+    }
+
+    private fun editButton(action: () -> Unit) = Button(this).apply {
+        text = "Edit"
+        textSize = 13f
+        setTextColor(Color.rgb(143, 209, 194))
+        background = roundedStroke(Color.rgb(7, 22, 31), Color.rgb(79, 139, 132), 12)
+        minHeight = dp(42)
+        minimumWidth = dp(78)
+        setPadding(dp(8), 0, dp(8), 0)
+        layoutParams = LinearLayout.LayoutParams(dp(82), dp(44)).apply {
+            leftMargin = dp(10)
+        }
         setOnClickListener { action() }
     }
 
     private fun dp(value: Int) = (resources.displayMetrics.density * value).roundToInt()
+
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun roundedStroke(color: Int, stroke: Int, radius: Int) = rounded(color, radius).apply {
+        setStroke(dp(1), stroke)
+    }
+
+    private fun onCaptureAction() {
+        when (captureState) {
+            "ready", "error", "transcribed" -> {
+                availabilityNotice.visibility = View.GONE
+                capture.start()
+            }
+            "starting", "listening", "processing" -> capture.stop()
+        }
+    }
+
+    private fun updateCaptureAction() {
+        if (!::captureAction.isInitialized) return
+        captureAction.text = when (captureState) {
+            "starting" -> "Starting microphone…"
+            "listening" -> "Stop recording"
+            "processing" -> "Transcribing…"
+            "transcribed" -> "Record another note"
+            "error" -> "Try voice again"
+            else -> "Tap to speak"
+        }
+        captureAction.setTextColor(if (captureState == "listening") Color.WHITE else Color.rgb(7, 22, 31))
+        captureAction.background = rounded(
+            if (captureState == "listening") Color.rgb(208, 117, 106) else Color.rgb(143, 209, 194), 24
+        )
+    }
+
+    private fun styleReview(view: View) {
+        if (view is Button) view.setTextColor(Color.rgb(143, 209, 194))
+        if (view is TextView && view !is Button) view.setTextColor(Color.WHITE)
+        if (view is LinearLayout) for (i in 0 until view.childCount) styleReview(view.getChildAt(i))
+    }
 }
