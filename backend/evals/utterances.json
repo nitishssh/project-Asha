@@ -82,7 +82,7 @@
         "needs_confirmation": false
       },
       "scoring_tokens": ["absent", "no feeding", "feeding difficulty illaa", "illaa", "ഇല്ല"],
-      "negation_tokens": ["illaa", "illa", "no", "not", "ഇല്ല", "ഇല്ലാ"],
+      "negation_tokens": ["feeding difficulty illaa", "feeding difficulty illa", "no feeding difficulty", "feeding difficulty absent", "feeding difficulty ഇല്ല"],
       "canto_deferred": false
     },
     {
@@ -119,7 +119,7 @@
         "needs_confirmation": false
       },
       "scoring_tokens": ["no fever", "fever absent", "afebrile", "temperature normal"],
-      "negation_tokens": ["no", "not", "illaa", "illa", "ഇല്ല"],
+      "negation_tokens": ["no fever", "fever absent", "afebrile", "fever illaa", "fever ഇല്ല"],
       "canto_deferred": false
     },
     {
@@ -157,7 +157,7 @@
         "needs_confirmation": false
       },
       "scoring_tokens": ["dry", "aanu", "no infection", "infection absent"],
-      "negation_tokens": ["no", "not", "illaa"],
+      "negation_tokens": ["no infection", "infection absent", "infection illaa", "infection ഇല്ല"],
       "canto_deferred": false
     },
     {
@@ -303,7 +303,7 @@
         "needs_confirmation": false
       },
       "scoring_tokens": ["not checked", "illaa", "ഇല്ല", "not done", "glucose not checked"],
-      "negation_tokens": ["illaa", "illa", "not", "no", "ഇല്ല"],
+      "negation_tokens": ["blood sugar illaa check cheythu", "glucose not checked", "blood sugar not checked", "blood sugar check cheythilla", "glucose check cheythilla"],
       "canto_deferred": false
     },
     {
@@ -386,6 +386,7 @@
       },
       "scoring_tokens": ["68", "68 kg"],
       "scoring_tokens_2": ["bmi not", "not calculated", "bmi not assessed"],
+      "negation_tokens": ["bmi not calculated", "bmi not assessed", "bmi was not calculated"],
       "unit_tokens": ["kg", "kilo", "kilogram"],
       "canto_deferred": false
     },
