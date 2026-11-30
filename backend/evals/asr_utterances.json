@@ -1,0 +1,198 @@
+{
+  "meta": {
+    "version": "1.0",
+    "issue": 3,
+    "description": "20 synthetic Malayalam-English clinical utterances for GCP STT vs Whisper ASR benchmark",
+    "categories": ["names", "measurements", "medical_terms", "code_switch"],
+    "audio_contract": {
+      "encoding": "LINEAR16",
+      "sample_rate_hz": 16000,
+      "channels": 1,
+      "container": "wav"
+    },
+    "wer_gate_percent": 15,
+    "note": "All names and clinical scenarios are synthetic. No real patient identifiers."
+  },
+  "utterances": [
+    {
+      "id": "N1",
+      "category": "names",
+      "utterance": "അനിത കുമാരി",
+      "utterance_romanised": "Anitha Kumari",
+      "utterance_english": "Anitha Kumari",
+      "references": ["അനിത കുമാരി", "Anitha Kumari"],
+      "critical_tokens": [["അനിത", "anitha"], ["കുമാരി", "kumari"]]
+    },
+    {
+      "id": "N2",
+      "category": "names",
+      "utterance": "ലക്ഷ്മി നായർ",
+      "utterance_romanised": "Lakshmi Nair",
+      "utterance_english": "Lakshmi Nair",
+      "references": ["ലക്ഷ്മി നായർ", "Lakshmi Nair"],
+      "critical_tokens": [["ലക്ഷ്മി", "lakshmi"], ["നായർ", "nair"]]
+    },
+    {
+      "id": "N3",
+      "category": "names",
+      "utterance": "രാജൻ പിള്ള",
+      "utterance_romanised": "Rajan Pillai",
+      "utterance_english": "Rajan Pillai",
+      "references": ["രാജൻ പിള്ള", "Rajan Pillai"],
+      "critical_tokens": [["രാജൻ", "rajan"], ["പിള്ള", "pillai"]]
+    },
+    {
+      "id": "N4",
+      "category": "names",
+      "utterance": "ഫാത്തിമ ബീവി",
+      "utterance_romanised": "Fathima Beevi",
+      "utterance_english": "Fathima Beevi",
+      "references": ["ഫാത്തിമ ബീവി", "Fathima Beevi"],
+      "critical_tokens": [["ഫാത്തിമ", "fathima"], ["ബീവി", "beevi"]]
+    },
+    {
+      "id": "N5",
+      "category": "names",
+      "utterance": "മറിയാമ്മ തോമസ്",
+      "utterance_romanised": "Mariamma Thomas",
+      "utterance_english": "Mariamma Thomas",
+      "references": ["മറിയാമ്മ തോമസ്", "Mariamma Thomas"],
+      "critical_tokens": [["മറിയാമ്മ", "mariamma"], ["തോമസ്", "thomas"]]
+    },
+    {
+      "id": "M1",
+      "category": "measurements",
+      "utterance": "കുഞ്ഞിന്റെ ഭാരം 2.8 കിലോ",
+      "utterance_romanised": "kunjinte bharam 2.8 kilo",
+      "utterance_english": "baby weight 2.8 kg",
+      "references": ["കുഞ്ഞിന്റെ ഭാരം 2.8 കിലോ", "കുഞ്ഞിന്റെ ഭാരം രണ്ട് പോയിന്റ് എട്ട് കിലോ", "kunjinte bharam 2.8 kilo"],
+      "critical_tokens": ["2.8", ["ഭാരം", "bharam", "weight"], ["കിലോ", "kilo", "kg"]]
+    },
+    {
+      "id": "M2",
+      "category": "measurements",
+      "utterance": "ബിപി 140 ബൈ 90",
+      "utterance_romanised": "BP 140 by 90",
+      "utterance_english": "BP 140 by 90",
+      "references": ["ബിപി 140 ബൈ 90", "BP 140 by 90", "BP 140/90"],
+      "critical_tokens": ["140", "90"]
+    },
+    {
+      "id": "M3",
+      "category": "measurements",
+      "utterance": "ഫാസ്റ്റിംഗ് ഷുഗർ 110 എംജി",
+      "utterance_romanised": "fasting sugar 110 mg",
+      "utterance_english": "fasting sugar 110 mg",
+      "references": ["ഫാസ്റ്റിംഗ് ഷുഗർ 110 എംജി", "fasting sugar 110 mg"],
+      "critical_tokens": ["110", ["എംജി", "mg"]]
+    },
+    {
+      "id": "M4",
+      "category": "measurements",
+      "utterance": "താപനില 98.6 ഡിഗ്രി",
+      "utterance_romanised": "thapanila 98.6 degree",
+      "utterance_english": "temperature 98.6 degree",
+      "references": ["താപനില 98.6 ഡിഗ്രി", "temperature 98.6 degree"],
+      "critical_tokens": ["98.6"]
+    },
+    {
+      "id": "M5",
+      "category": "measurements",
+      "utterance": "അമ്മയുടെ ഭാരം 68 കിലോ",
+      "utterance_romanised": "ammayude bharam 68 kilo",
+      "utterance_english": "mother weight 68 kg",
+      "references": ["അമ്മയുടെ ഭാരം 68 കിലോ", "ammayude bharam 68 kilo", "mother weight 68 kg"],
+      "critical_tokens": ["68", ["കിലോ", "kilo", "kg"]]
+    },
+    {
+      "id": "T1",
+      "category": "medical_terms",
+      "utterance": "മഞ്ഞപ്പിത്തം ഉണ്ട്",
+      "utterance_romanised": "manjappitham undu",
+      "utterance_english": "jaundice present",
+      "references": ["മഞ്ഞപ്പിത്തം ഉണ്ട്", "manjappitham undu", "jaundice present"],
+      "critical_tokens": [["മഞ്ഞപ്പിത്തം", "manjappitham", "jaundice"]]
+    },
+    {
+      "id": "T2",
+      "category": "medical_terms",
+      "utterance": "പൊക്കിൾക്കൊടി ഉണങ്ങിയിരിക്കുന്നു",
+      "utterance_romanised": "pokkilkkodi unangi irikkunnu",
+      "utterance_english": "umbilical cord stump is dry",
+      "references": ["പൊക്കിൾക്കൊടി ഉണങ്ങിയിരിക്കുന്നു", "pokkilkkodi unangi irikkunnu"],
+      "critical_tokens": [["പൊക്കിൾക്കൊടി", "pokkilkkodi"], ["ഉണങ്ങിയിരിക്കുന്നു", "unangi"]]
+    },
+    {
+      "id": "T3",
+      "category": "medical_terms",
+      "utterance": "മുലയൂട്ടൽ പ്രശ്നം ഇല്ല",
+      "utterance_romanised": "mulayoottal prashnam illa",
+      "utterance_english": "no breastfeeding problem",
+      "references": ["മുലയൂട്ടൽ പ്രശ്നം ഇല്ല", "mulayoottal prashnam illa"],
+      "critical_tokens": [["ഇല്ല", "illa"]]
+    },
+    {
+      "id": "T4",
+      "category": "medical_terms",
+      "utterance": "നെഞ്ചുവേദനയും ശ്വാസംമുട്ടലും ഇല്ല",
+      "utterance_romanised": "nenjuvedanayum shwasamuttalum illa",
+      "utterance_english": "no chest pain and no breathlessness",
+      "references": ["നെഞ്ചുവേദനയും ശ്വാസംമുട്ടലും ഇല്ല", "nenjuvedanayum shwasamuttalum illa"],
+      "critical_tokens": [["ഇല്ല", "illa"]]
+    },
+    {
+      "id": "T5",
+      "category": "medical_terms",
+      "utterance": "പ്രമേഹം മെറ്റ്ഫോർമിൻ 500 എംജി",
+      "utterance_romanised": "prameham metformin 500 mg",
+      "utterance_english": "diabetes metformin 500 mg",
+      "references": ["പ്രമേഹം മെറ്റ്ഫോർമിൻ 500 എംജി", "prameham metformin 500 mg", "diabetes metformin 500 mg"],
+      "critical_tokens": ["500", ["മെറ്റ്ഫോർമിൻ", "metformin"]]
+    },
+    {
+      "id": "C1",
+      "category": "code_switch",
+      "utterance": "feeding difficulty ഇല്ല weight normal ആണ്",
+      "utterance_romanised": "feeding difficulty illa weight normal aanu",
+      "utterance_english": "no feeding difficulty weight is normal",
+      "references": ["feeding difficulty ഇല്ല weight normal ആണ്", "feeding difficulty illa weight normal aanu"],
+      "critical_tokens": ["feeding", ["ഇല്ല", "illa"], "weight", "normal"]
+    },
+    {
+      "id": "C2",
+      "category": "code_switch",
+      "utterance": "jaundice visible ആണ് PHC refer വേണം",
+      "utterance_romanised": "jaundice visible aanu PHC refer venam",
+      "utterance_english": "jaundice is visible PHC referral needed",
+      "references": ["jaundice visible ആണ് PHC refer വേണം", "jaundice visible aanu PHC refer venam"],
+      "critical_tokens": ["jaundice", "phc", "refer"]
+    },
+    {
+      "id": "C3",
+      "category": "code_switch",
+      "utterance": "blood sugar check ചെയ്തു 110 normal",
+      "utterance_romanised": "blood sugar check cheythu 110 normal",
+      "utterance_english": "blood sugar checked 110 normal",
+      "references": ["blood sugar check ചെയ്തു 110 normal", "blood sugar check cheythu 110 normal"],
+      "critical_tokens": ["blood", "sugar", "110", "normal"]
+    },
+    {
+      "id": "C4",
+      "category": "code_switch",
+      "utterance": "BP 160 by 95 medicine daily കഴിക്കുന്നു",
+      "utterance_romanised": "BP 160 by 95 medicine daily kazhikkunnu",
+      "utterance_english": "BP 160 by 95 taking medicine daily",
+      "references": ["BP 160 by 95 medicine daily കഴിക്കുന്നു", "BP 160 by 95 medicine daily kazhikkunnu"],
+      "critical_tokens": ["160", "95", "medicine", "daily"]
+    },
+    {
+      "id": "C5",
+      "category": "code_switch",
+      "utterance": "ഈ മാസം facility visit ചെയ്തു next month follow up",
+      "utterance_romanised": "ee maasam facility visit cheythu next month follow up",
+      "utterance_english": "this month facility visit done next month follow up",
+      "references": ["ഈ മാസം facility visit ചെയ്തു next month follow up", "ee maasam facility visit cheythu next month follow up"],
+      "critical_tokens": ["facility", "visit", "next", "month"]
+    }
+  ]
+}
