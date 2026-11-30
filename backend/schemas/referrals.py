@@ -28,7 +28,6 @@ class StatusTransitionEvent(BaseModel):
 
 class CreateReferralRequest(BaseModel):
     visit_id: str
-    asha_persona_id: str
     patient_ref: str
     programme: Literal["ssbsk", "ncd"]
     recipient_anm_id: str = "demo_anm_1"
@@ -40,7 +39,6 @@ class CreateReferralRequest(BaseModel):
 
 
 class TransitionReferralStatusRequest(BaseModel):
-    anm_persona_id: str
     new_status: TransitionTargetStatus
     note: str | None = None
     outcome_note: str | None = None

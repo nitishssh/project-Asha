@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -6,11 +8,14 @@ from uuid import uuid4
 
 from fastapi import HTTPException, status
 
+from ..db import Database, get_database
+from .draft_store import DraftStore
 from ..schemas.draft_review import (
     CreateDraftReviewRequest,
     DraftFieldItem,
     DraftReviewResponse,
     EditDraftFieldRequest,
+    SubmissionResponse,
 )
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"
@@ -56,9 +61,41 @@ def _cap6_error(
 class DraftReviewService:
     """Manages structured draft creation, inline edits with provenance, 'Not captured' fields, and confirmation audits."""
 
-    def __init__(self) -> None:
-        self._drafts: dict[str, DraftReviewResponse] = {}
-        self._draft_timestamps: dict[str, str] = {}
+    def __init__(self, db: Database | None = None) -> None:
+        self._store = DraftStore(db or get_database())
+
+    @contextmanager
+    def locked(self, draft_id: str) -> Iterator[None]:
+        """Run edits or a submission of a draft as one database transaction.
+
+        Everything inside commits together or not at all, and writers are serialised,
+        so a submit cannot pass the gates while an edit lands, and two submits cannot
+        both pass the already-submitted check.
+        """
+        with self._store.db.transaction():
+            yield
+
+    def get_submission(self, draft_id: str) -> SubmissionResponse | None:
+        return self._store.load_submission(draft_id)
+
+    def record_submission(self, submission: SubmissionResponse, checked: DraftReviewResponse) -> None:
+        """Store the submission and lock the draft. Call while holding locked(draft_id).
+
+        `checked` is the draft the gates passed. If the stored draft no longer matches it,
+        the submission is refused rather than recording values nobody checked or
+        discarding a later edit. The route holds one transaction from the gates to here,
+        so this only trips when a caller skips that.
+        """
+        current = self.get_draft(submission.draft_id)
+        if current.fields != checked.fields or current.submitted_at is not None:
+            raise _cap6_error(
+                status_code=status.HTTP_409_CONFLICT,
+                error="draft_changed_since_check",
+                detail=f"Draft '{submission.draft_id}' changed after the safety gates ran.",
+                fix="Review the draft again and resubmit.",
+                recovery="reload_and_resubmit",
+            )
+        self._store.insert_submission(submission, checked)
 
     def _load_expected_fields(self, programme: str) -> list[dict[str, Any]]:
         path = _TEMPLATE_PATHS.get(programme)
@@ -87,7 +124,7 @@ class DraftReviewService:
         )
         return missing_required, unconfirmed_critical, review_status
 
-    def create_draft(self, req: CreateDraftReviewRequest) -> DraftReviewResponse:
+    def create_draft(self, req: CreateDraftReviewRequest, worker_id: str) -> DraftReviewResponse:
         expected_specs = self._load_expected_fields(req.programme)
         obs_by_field = {
             str(obs.get("field")): obs
@@ -141,7 +178,7 @@ class DraftReviewService:
         missing_req, unconf_crit, review_status = self._recompute_status(fields)
         draft = DraftReviewResponse(
             draft_id=f"drf-{uuid4().hex[:8]}",
-            worker_id=req.worker_id,
+            worker_id=worker_id,
             patient_reference=req.patient_reference,
             programme=req.programme,
             utterance_excerpt=req.utterance_excerpt,
@@ -152,26 +189,21 @@ class DraftReviewService:
             risk_flags=list(req.risk_flags),
             edit_history=[],
         )
-        self._drafts[draft.draft_id] = draft
-        self._draft_timestamps[draft.draft_id] = datetime.now(timezone.utc).isoformat()
+        self._store.insert_draft(draft)
         return draft
 
     def list_drafts(self, worker_id: str) -> list[DraftReviewResponse]:
-        """Return all drafts created by the given worker, newest first."""
-        drafts = [d for d in self._drafts.values() if d.worker_id == worker_id]
-        drafts.sort(
-            key=lambda d: self._draft_timestamps.get(d.draft_id, ""),
-            reverse=True,
-        )
-        return drafts
+        """Return all drafts created by the given worker, most recently updated first."""
+        return [self.get_draft(draft_id) for draft_id, _ in self._store.list_draft_ids(worker_id)]
 
     def get_draft_updated_at(self, draft_id: str) -> str | None:
-        """Return the last-updated UTC timestamp for a draft if tracked."""
-        return self._draft_timestamps.get(draft_id)
+        """Return the last-updated UTC timestamp for a draft."""
+        stored = self._store.load_draft(draft_id)
+        return stored["updated_at"] if stored else None
 
     def get_draft(self, draft_id: str) -> DraftReviewResponse:
-        draft = self._drafts.get(draft_id)
-        if draft is None:
+        stored = self._store.load_draft(draft_id)
+        if stored is None:
             raise _cap6_error(
                 status_code=status.HTTP_404_NOT_FOUND,
                 error="draft_not_found",
@@ -179,12 +211,33 @@ class DraftReviewService:
                 fix="Create a structured draft via POST /api/v1/drafts/review first.",
                 recovery="create_or_reload_draft",
             )
-        return draft
+        stored.pop("updated_at")
+        missing_req, unconf_crit, review_status = self._recompute_status(stored["fields"])
+        return DraftReviewResponse(
+            **stored,
+            missing_required_fields=missing_req,
+            unconfirmed_critical_fields=unconf_crit,
+            review_status=review_status,  # type: ignore[arg-type]
+        )
 
     def edit_or_confirm_field(
-        self, draft_id: str, req: EditDraftFieldRequest
+        self, draft_id: str, req: EditDraftFieldRequest, worker_id: str
+    ) -> DraftReviewResponse:
+        with self.locked(draft_id):
+            return self._edit_or_confirm_field(draft_id, req, worker_id)
+
+    def _edit_or_confirm_field(
+        self, draft_id: str, req: EditDraftFieldRequest, worker_id: str
     ) -> DraftReviewResponse:
         draft = self.get_draft(draft_id)
+        if draft.submitted_at is not None:
+            raise _cap6_error(
+                status_code=status.HTTP_409_CONFLICT,
+                error="draft_already_submitted",
+                detail=f"Draft '{draft_id}' was submitted at {draft.submitted_at} and can no longer change.",
+                fix="Start a new visit draft to record a correction.",
+                recovery="create_new_draft",
+            )
         target_idx = next(
             (i for i, f in enumerate(draft.fields) if f.field == req.field),
             None,
@@ -205,6 +258,9 @@ class DraftReviewService:
 
         new_val = current.value if req.value is None else req.value.strip()
         value_changed = req.value is not None and new_val != (current.value or "")
+        new_unit = current.unit if req.unit is None else (req.unit.strip() or None)
+        # A unit change alters the recorded measurement (2.8 kg -> 2.8 lb) just like a value change.
+        unit_changed = new_unit != current.unit
 
         if req.value is not None and new_val == "":
             # Clearing a field explicitly marks it Not captured
@@ -225,36 +281,39 @@ class DraftReviewService:
                     "field": req.field,
                     "previous_value": current.value,
                     "new_value": None,
-                    "edited_by": req.worker_id,
+                    "edited_by": worker_id,
                     "edited_at_utc": now_utc,
                 }
             )
         else:
+            measurement_changed = value_changed or unit_changed
             is_not_assessed = (new_val or "").lower() == "not_assessed"
             new_status = (
                 "not_assessed"
                 if is_not_assessed
-                else ("edited" if value_changed or current.status == "edited" else current.status)
+                else ("edited" if measurement_changed or current.status == "edited" else current.status)
             )
             if new_status == "not_captured" and new_val:
                 new_status = "edited"
 
-            if value_changed:
-                edit_history.append(
-                    {
-                        "field": req.field,
-                        "previous_value": current.value,
-                        "new_value": new_val,
-                        "edited_by": req.worker_id,
-                        "edited_at_utc": now_utc,
-                    }
-                )
+            if measurement_changed:
+                entry = {
+                    "field": req.field,
+                    "previous_value": current.value,
+                    "new_value": new_val,
+                    "edited_by": worker_id,
+                    "edited_at_utc": now_utc,
+                }
+                if unit_changed:
+                    entry["previous_unit"] = current.unit
+                    entry["new_unit"] = new_unit
+                edit_history.append(entry)
 
             if req.confirm:
                 needs_conf = False
                 confirmed_at = now_utc
-                confirmed_by = req.worker_id
-            elif value_changed and current.critical:
+                confirmed_by = worker_id
+            elif measurement_changed and current.critical:
                 needs_conf = True
                 confirmed_at = None
                 confirmed_by = None
@@ -267,9 +326,9 @@ class DraftReviewService:
                 update={
                     "value": new_val,
                     "display_value": new_val if new_val else "Not captured",
-                    "unit": req.unit if req.unit is not None else current.unit,
+                    "unit": new_unit,
                     "status": new_status,
-                    "source": "edited" if value_changed else current.source,
+                    "source": "edited" if measurement_changed else current.source,
                     "original_value": (
                         current.original_value or current.value
                         if value_changed
@@ -293,6 +352,6 @@ class DraftReviewService:
                 "edit_history": edit_history,
             }
         )
-        self._drafts[draft_id] = updated_draft
-        self._draft_timestamps[draft_id] = now_utc
+        self._store.update_field(draft_id, updated_item)
+        self._store.append_edits(draft_id, edit_history[len(draft.edit_history):])
         return updated_draft

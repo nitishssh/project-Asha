@@ -1,5 +1,7 @@
 # Wispr Flow Android Dictation — Evaluation Report
 
+**Live evaluation pending.** This template is for recording observed results.
+
 > **Issue**: #2 — [Voice Evaluation] Test Wispr Flow Android dictation in the ASHA observation field  
 > **Evaluator**: Madhuri Jena  
 > **Date**: ___________  

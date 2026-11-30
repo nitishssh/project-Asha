@@ -84,7 +84,7 @@ class SyncService:
             )
         return job_status, receipt, error_detail, receipt["message"]
 
-    def create_or_enqueue_job(self, req: CreateSyncJobRequest) -> SyncJobResponse:
+    def create_or_enqueue_job(self, req: CreateSyncJobRequest, persona_id: str) -> SyncJobResponse:
         self._validate_idempotency_key(
             req.idempotency_key, req.patient_ref, req.programme
         )
@@ -93,7 +93,7 @@ class SyncService:
             existing_id = self._job_id_by_key.get(req.idempotency_key)
             if existing_id is not None:
                 existing = self._jobs[existing_id]
-                if existing.persona_id != req.persona_id:
+                if existing.persona_id != persona_id:
                     raise cap6_error(
                         status_code=status.HTTP_403_FORBIDDEN,
                         error="cross_persona_access_denied",
@@ -111,7 +111,7 @@ class SyncService:
             if req.offline:
                 job = SyncJobResponse(
                     job_id=job_id,
-                    persona_id=req.persona_id,
+                    persona_id=persona_id,
                     visit_id=req.visit_id,
                     patient_ref=req.patient_ref,
                     programme=req.programme,
@@ -138,7 +138,7 @@ class SyncService:
                 )
                 job = SyncJobResponse(
                     job_id=job_id,
-                    persona_id=req.persona_id,
+                    persona_id=persona_id,
                     visit_id=req.visit_id,
                     patient_ref=req.patient_ref,
                     programme=req.programme,
@@ -161,10 +161,10 @@ class SyncService:
             self._job_id_by_key[req.idempotency_key] = job_id
             return job
 
-    def retry_job(self, job_id: str, req: RetrySyncJobRequest) -> SyncJobResponse:
+    def retry_job(self, job_id: str, req: RetrySyncJobRequest, persona_id: str) -> SyncJobResponse:
         with self._lock:
             existing = self._jobs.get(job_id)
-            if existing is None or existing.persona_id != req.persona_id:
+            if existing is None or existing.persona_id != persona_id:
                 raise cap6_error(
                     status_code=status.HTTP_404_NOT_FOUND,
                     error="sync_job_not_found",

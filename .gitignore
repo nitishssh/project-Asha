@@ -32,3 +32,6 @@ local.properties
 node_modules/
 dist/
 *.tsbuildinfo
+
+# Local SQLite database
+backend/data/

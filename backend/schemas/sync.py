@@ -14,7 +14,6 @@ SyncJobStatus = Literal[
 
 
 class CreateSyncJobRequest(BaseModel):
-    persona_id: str = Field(..., min_length=1)
     visit_id: str = Field(..., min_length=1)
     patient_ref: str = Field(..., min_length=1)
     programme: Literal["ssbsk", "ncd"]
@@ -28,7 +27,6 @@ class CreateSyncJobRequest(BaseModel):
 
 
 class RetrySyncJobRequest(BaseModel):
-    persona_id: str = Field(..., min_length=1)
     offline: bool = False
     simulated_outcome: SimulationStatus = SimulationStatus.delivered
     failure_reason: str | None = None

@@ -42,6 +42,7 @@ def test_measurement_drafts(client, rural_headers, programme, reference, note, e
     assert body["needs_confirmation"] == list(expected)
     assert body["missing_required_fields"] == [k for k, v in expected.items() if v is None]
     assert body["simulation_only"]
+    assert body["schema_version"] == "1.0"
     assert body["extractor"] == "rules"
 
 

@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import PlainTextResponse
 
+from ..auth import Worker, current_worker, persona_id, require_scope
 from ..schemas.day_summary import DaySummaryExportResponse, DaySummaryResponse
 from ..services.day_plan_service import DayPlanService
 from ..services.day_summary_service import DaySummaryService
@@ -39,19 +40,22 @@ def get_day_summary_service(
 
 @router.get("", response_model=DaySummaryResponse)
 def get_day_summary(
-    persona_id: str = Query(..., min_length=1),
+    worker: Worker = Depends(current_worker),
     service: DaySummaryService = Depends(get_day_summary_service),
 ) -> DaySummaryResponse:
-    return service.get_summary(persona_id=persona_id)
+    """The logged-in ASHA's own evening summary."""
+    require_scope(worker, "visit:draft")
+    return service.get_summary(persona_id=persona_id(worker))
 
 
 @router.get("/export", response_model=None)
 def export_day_summary(
-    persona_id: str = Query(..., min_length=1),
     format: Literal["json", "text"] = Query(default="json"),
+    worker: Worker = Depends(current_worker),
     service: DaySummaryService = Depends(get_day_summary_service),
 ):
-    exported = service.export_summary(persona_id=persona_id, export_format=format)
+    require_scope(worker, "visit:draft")
+    exported = service.export_summary(persona_id=persona_id(worker), export_format=format)
     if format == "text":
         return PlainTextResponse(
             content=exported.export_text,
