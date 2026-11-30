@@ -1,6 +1,8 @@
 """Push-to-talk LINEAR16 WAV capture, WER > 15% ASR gate, and typed-input fallback."""
 
 from dataclasses import asdict
+from functools import lru_cache
+import logging
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
@@ -11,17 +13,31 @@ from ..services.asr_gate import evaluate_asr_gate
 from ..services.audio_validator import AudioValidationError, validate_linear16_wav
 from ..services.transcriber import GoogleTranscriber, TranscriptionError, google_configured
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/voice", tags=["voice"])
+
+
+@lru_cache(maxsize=1)
+def _google_transcriber() -> GoogleTranscriber:
+    return GoogleTranscriber()
 
 
 def get_transcriber() -> GoogleTranscriber | None:
     """Google Speech-to-Text when credentials are configured, otherwise simulation."""
-    return GoogleTranscriber() if google_configured() else None
+    if not google_configured():
+        return None
+    try:
+        return _google_transcriber()
+    except Exception as exc:  # bad or unreadable credentials file
+        logger.error("Google Speech-to-Text client could not start: %s", exc)
+        raise asr_failure(TranscriptionError("asr_unavailable")) from exc
 
 
 def asr_failure(error: TranscriptionError) -> HTTPException:
     if error.timed_out:
         code, detail = status.HTTP_504_GATEWAY_TIMEOUT, "ASR request exceeded 15s read timeout."
+    elif error.reason == "asr_unavailable":
+        code, detail = status.HTTP_503_SERVICE_UNAVAILABLE, "Speech-to-text is not available."
     elif error.reason == "no_speech_detected":
         code, detail = status.HTTP_422_UNPROCESSABLE_ENTITY, "No speech was recognised in the recording."
     else:

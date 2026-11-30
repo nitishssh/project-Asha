@@ -118,3 +118,18 @@ def test_asr_selection(monkeypatch, tmp_path):
 
     monkeypatch.setenv("ASHA_ASR", "none")
     assert google_configured() is False
+
+
+def test_broken_credentials_return_typed_fallback(monkeypatch):
+    import backend.routers.voice as voice
+
+    def broken():
+        raise ValueError("credentials file is not valid JSON")
+
+    monkeypatch.setenv("ASHA_ASR", "google")
+    monkeypatch.setattr(voice, "_google_transcriber", broken)
+
+    response = capture()
+
+    assert response.status_code == 503
+    assert response.json()["detail"]["recovery"] == "switch_to_typed_fallback"

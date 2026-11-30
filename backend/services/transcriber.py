@@ -61,7 +61,7 @@ class GoogleTranscriber:
         except gexc.DeadlineExceeded as exc:
             raise TranscriptionError("asr_timeout", timed_out=True) from exc
         except gexc.GoogleAPICallError as exc:
-            raise TranscriptionError(f"asr_error_{exc.code or 'unknown'}") from exc
+            raise TranscriptionError(f"asr_error_{int(exc.code) if exc.code else 'unknown'}") from exc
 
         pieces, confidences, language = [], [], None
         for result in response.results:
