@@ -270,7 +270,7 @@ class DraftReviewActivity : Activity() {
             setText(field.value.orEmpty())
             selectAll()
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
             .setTitle("Edit ${field.label}")
             .setView(input)
             .setNegativeButton("Cancel", null)
