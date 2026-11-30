@@ -14,7 +14,6 @@ from backend.services.referral_service import ReferralService
 def referral_request(**overrides):
     return CreateReferralRequest(**{
         "visit_id": "V-R06",
-        "asha_persona_id": "demo_rural_1",
         "patient_ref": "A006",
         "programme": "ssbsk",
         "review_status": "ready_to_submit",
@@ -27,14 +26,14 @@ def referral_request(**overrides):
 
 def move(service, referral_id, new_status, **extra):
     return service.transition_status(
-        referral_id, TransitionReferralStatusRequest(anm_persona_id="demo_anm_1", new_status=new_status, **extra)
+        referral_id, TransitionReferralStatusRequest(new_status=new_status, **extra), "demo_anm_1"
     )
 
 
 def test_referral_and_its_history_survive_a_restart(tmp_path):
     path = tmp_path / "asha.db"
     service = ReferralService(Database(path))
-    created = service.create_referral(referral_request())
+    created = service.create_referral(referral_request(), "demo_rural_1")
     move(service, created.referral_id, "acknowledged", note="Seen")
     move(service, created.referral_id, "needs_clarification", note="Recheck weight")
     expected = move(service, created.referral_id, "closed", outcome_note="Reweighed at PHC: 2.2 kg")
@@ -53,9 +52,9 @@ def test_referral_and_its_history_survive_a_restart(tmp_path):
 
 def test_inbox_is_per_recipient_newest_first_and_filterable(tmp_path):
     service = ReferralService(Database(tmp_path / "asha.db"))
-    first = service.create_referral(referral_request())
-    second = service.create_referral(referral_request(visit_id="V-R02", patient_ref="A002", programme="ncd"))
-    service.create_referral(referral_request(recipient_anm_id="demo_anm_2"))
+    first = service.create_referral(referral_request(), "demo_rural_1")
+    second = service.create_referral(referral_request(visit_id="V-R02", patient_ref="A002", programme="ncd"), "demo_rural_1")
+    service.create_referral(referral_request(recipient_anm_id="demo_anm_2"), "demo_rural_1")
     move(service, first.referral_id, "acknowledged")
 
     inbox = service.get_anm_inbox("demo_anm_1")
@@ -73,7 +72,7 @@ def test_inbox_is_per_recipient_newest_first_and_filterable(tmp_path):
 def test_the_database_enforces_the_referral_workflow(tmp_path, path, new_status):
     db = Database(tmp_path / "asha.db")
     service = ReferralService(db)
-    created = service.create_referral(referral_request())
+    created = service.create_referral(referral_request(), "demo_rural_1")
     for step in path:
         move(service, created.referral_id, step, outcome_note="done" if step == "closed" else None)
 
@@ -84,7 +83,7 @@ def test_the_database_enforces_the_referral_workflow(tmp_path, path, new_status)
 
 def test_concurrent_transitions_apply_once(tmp_path):
     service = ReferralService(Database(tmp_path / "asha.db"))
-    created = service.create_referral(referral_request())
+    created = service.create_referral(referral_request(), "demo_rural_1")
 
     def acknowledge(_):
         try:
@@ -115,7 +114,7 @@ def test_upgrading_a_drafts_only_database_keeps_existing_drafts(tmp_path, monkey
     monkeypatch.undo()
 
     upgraded = Database(path)  # runs migration 2
-    referral = ReferralService(upgraded).create_referral(referral_request())
+    referral = ReferralService(upgraded).create_referral(referral_request(), "demo_rural_1")
 
     assert upgraded.schema_version == len(MIGRATIONS) == 2
     assert DraftReviewService(upgraded).get_draft(draft.draft_id) == draft

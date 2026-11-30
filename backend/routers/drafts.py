@@ -5,7 +5,7 @@ from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from ..auth import Worker, current_worker, require_scope
+from ..auth import Worker, current_worker, persona_id, require_scope
 from ..mock_connectors import MockConnector, SimulationStatus, simulate
 from ..schemas.draft_review import (
     CreateDraftReviewRequest,
@@ -36,11 +36,6 @@ def _blocked(status_code: int, error: str, detail: str, fix: str, recovery: str,
 @lru_cache(maxsize=1)
 def get_draft_review_service() -> DraftReviewService:
     return DraftReviewService()
-
-
-def persona_id(worker: Worker) -> str:
-    """The caseload persona (households.json assigned_to) for a logged-in worker."""
-    return f"demo_{worker.persona}_1"
 
 
 def owned_draft(draft_id: str, worker: Worker, drafts: DraftReviewService) -> DraftReviewResponse:

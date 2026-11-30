@@ -108,7 +108,7 @@ class ReferralService:
             for row in rows
         ]
 
-    def create_referral(self, req: CreateReferralRequest) -> ReferralRecordResponse:
+    def create_referral(self, req: CreateReferralRequest, asha_persona_id: str) -> ReferralRecordResponse:
         if not req.explicit_asha_approval:
             raise _cap6_error(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -145,7 +145,7 @@ class ReferralService:
         record = ReferralRecordResponse(
             referral_id=referral_id,
             visit_id=req.visit_id,
-            asha_persona_id=req.asha_persona_id,
+            asha_persona_id=asha_persona_id,
             recipient_anm_id=req.recipient_anm_id,
             patient_ref=req.patient_ref,
             programme=req.programme,
@@ -157,7 +157,7 @@ class ReferralService:
                 StatusTransitionEvent(
                     from_status=None,
                     to_status="pending_ack",
-                    actor_id=req.asha_persona_id,
+                    actor_id=asha_persona_id,
                     actor_role="asha",
                     note="Explicitly approved by ASHA; queued in simulated ANM inbox.",
                     timestamp_utc=now_utc,
@@ -219,18 +219,28 @@ class ReferralService:
         self,
         referral_id: str,
         req: TransitionReferralStatusRequest,
+        anm_persona_id: str,
     ) -> ReferralRecordResponse:
         # One transaction from reading the current status to writing the new one, so
         # two concurrent updates cannot both pass the transition check.
         with self._db.transaction():
-            return self._transition_status(referral_id, req)
+            return self._transition_status(referral_id, req, anm_persona_id)
 
     def _transition_status(
         self,
         referral_id: str,
         req: TransitionReferralStatusRequest,
+        anm_persona_id: str,
     ) -> ReferralRecordResponse:
         record = self.get_referral(referral_id)
+        if record.recipient_anm_id != anm_persona_id:
+            raise _cap6_error(
+                status_code=status.HTTP_403_FORBIDDEN,
+                error="referral_not_addressed_to_you",
+                detail=f"Referral '{referral_id}' was sent to another ANM/CHO.",
+                fix="Act only on referrals in your own inbox.",
+                recovery="list_anm_inbox",
+            )
         allowed = _ALLOWED_TRANSITIONS.get(record.status, set())
         if req.new_status not in allowed:
             raise _cap6_error(
@@ -259,7 +269,7 @@ class ReferralService:
         event = StatusTransitionEvent(
             from_status=record.status,
             to_status=req.new_status,
-            actor_id=req.anm_persona_id,
+            actor_id=anm_persona_id,
             actor_role="anm",
             note=event_note,
             timestamp_utc=now_utc,
