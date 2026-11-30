@@ -1,23 +1,59 @@
 # ASHA Voice Copilot
 
-WisprFlow MVP for ASHA workers in Kerala: a voice-first assistant for daily plans, synthetic patient identity verification, maternal/newborn and NCD follow-up workflows, reviewed observations, follow-ups, referrals, and honest offline/simulation states.
+A voice-first, Android-oriented work assistant for Accredited Social Health Activists (ASHAs) in Kerala, India. It helps an ASHA plan her assigned work, find the correct patient record, document permitted observations in Malayalam mixed with English medical terms, prepare referrals and follow-up tasks for authorized review, and reconcile her work at the end of the day.
 
-This repository is a prototype. It uses synthetic data only and does not provide diagnosis, prescription, live government integration, or silent submission.
+**Positioning:** Speak once, verify once, and carry the right information into the right authorized workflow. This is speech-to-workflow, not an independent clinical decision-maker or a generic AI medical scribe.
 
-## Product documents
+> **Status:** Proposed; not a government-approved clinical product. MVP uses synthetic data and clearly labeled simulation connectors only. No real patient data, no assumed government API access, no autonomous diagnosis/prescription, no silent submission.
 
-- [Product Requirements Document](prd.md)
-- [Technical Requirements Document](TRD.md)
-- [Deferred work](TODOS.md)
+## Delivery
 
-The authoritative scope for the WisprFlow ASHA MVP is [TRD.md](TRD.md). The CodeRed hospital-receptionist concept is out of scope for this product.
+Wispr hackathon MVP, followed by an 8–12-week validation pilot (subject to access, permissions, and ethics review).
 
-## Run the MVP
+## Stack
 
-```bash
-python3 -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8080
+- **Android:** Kotlin + Jetpack Compose (minSdk 26, targetSdk 35)
+- **ASR:** Google Cloud Speech-to-Text or Whisper (Malayalam + English), backend-only
+- **Extraction:** Claude API (`claude-sonnet-4-6`, temperature 0, max_tokens 2048), backend-only
+- **TTS:** Android TextToSpeech API
+- **Backend:** FastAPI + SQLite (hackathon) → PostgreSQL (pilot)
+- **Offline:** Room DB with SQLCipher encryption, idempotent sync
+
+## Architecture
+
+```
+Android (push-to-talk) → AudioRecord (LINEAR16 WAV)
+  → POST /api/v1/extract (FastAPI backend)
+    → GCP STT / Whisper → Claude extraction → validated JSON
+  → Android review + TTS readback → safety gates → confirm
+  → Room DB (offline queue) → sync → mock connector (Simulation only)
 ```
 
-Local demo mode is enabled by default. For non-demo use, set `ASHA_DEMO_MODE=false` and provide a random `JWT_SECRET` of at least 32 characters.
+## Repo contents
 
-Open `frontend/index.html` in a browser. Demo login credentials are documented in [TRD.md](TRD.md).
+- [`prd.md`](prd.md) — full Product Requirements Document (reviewed via CEO + DX + Eng passes)
+- [`TODOS.md`](TODOS.md) — deferred items and backlog
+
+## Getting started (hackathon)
+
+From the repository root, with Python 3.12:
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --port 8080
+```
+
+In another terminal, run `curl -fsS http://127.0.0.1:8080/api/v1/health`.
+Expect `{"status":"ok","product":"asha_voice_copilot","simulation_only":true}`.
+The scaffold starts without provider credentials.
+
+See the **Implementation Quickstart** section in [`prd.md`](prd.md) for the ordered 5-step setup.
+
+## Safety guardrails (non-negotiable)
+
+- 100% explicit confirmation before any simulated government-write/referral action
+- Never display a simulation outcome as a real government submission
+- Block submission on unresolved critical fields or ambiguous patient identity
+- No real patient data at any stage of the MVP

@@ -1,0 +1,27 @@
+{
+  "benchmark_version": "1.0",
+  "language_pair": "ml-IN+en-IN",
+  "wer_threshold": 0.15,
+  "utterances": [
+    {"id": "NM-01", "category": "name", "reference": "Lakshmi Nair", "sample_hypothesis": "Lakshmi Nair"},
+    {"id": "NM-02", "category": "name", "reference": "Anitha Kumari", "sample_hypothesis": "Anitha Kumari"},
+    {"id": "NM-03", "category": "name", "reference": "Kunjumon Thomas", "sample_hypothesis": "Kunjumon Thomas"},
+    {"id": "NM-04", "category": "name", "reference": "Fathima Nazeer", "sample_hypothesis": "Fathima Nazeer"},
+    {"id": "NM-05", "category": "name", "reference": "Suresh Babu", "sample_hypothesis": "Suresh Babu"},
+    {"id": "MS-01", "category": "measurement", "reference": "kunjinte bharam 2.8 kg", "sample_hypothesis": "kunjinte bharam 2.8 kg"},
+    {"id": "MS-02", "category": "measurement", "reference": "BP 140 by 90 mmHg", "sample_hypothesis": "BP 140 by 90 mmHg"},
+    {"id": "MS-03", "category": "measurement", "reference": "temperature 36.8 C", "sample_hypothesis": "temperature 36.8 C"},
+    {"id": "MS-04", "category": "measurement", "reference": "BP 120 by 80 mmHg", "sample_hypothesis": "BP 120 by 80 mmHg"},
+    {"id": "MS-05", "category": "measurement", "reference": "waist circumference 88 cm", "sample_hypothesis": "waist circumference 88 cm"},
+    {"id": "MT-01", "category": "medical_term", "reference": "hypertension follow up", "sample_hypothesis": "hypertension follow up"},
+    {"id": "MT-02", "category": "medical_term", "reference": "metformin 500 mg", "sample_hypothesis": "metformin 500 mg"},
+    {"id": "MT-03", "category": "medical_term", "reference": "umbilical cord normal", "sample_hypothesis": "umbilical cord normal"},
+    {"id": "MT-04", "category": "medical_term", "reference": "jaundice absent", "sample_hypothesis": "jaundice absent"},
+    {"id": "MT-05", "category": "medical_term", "reference": "amlodipine 5 mg", "sample_hypothesis": "amlodipine 5 mg"},
+    {"id": "CS-01", "category": "code_switch", "reference": "feeding difficulty illaa", "sample_hypothesis": "feeding difficulty illaa"},
+    {"id": "CS-02", "category": "code_switch", "reference": "innathe BP 130 by 84 aanu", "sample_hypothesis": "innathe BP 130 by 84 aanu"},
+    {"id": "CS-03", "category": "code_switch", "reference": "PHC visit kazhinju", "sample_hypothesis": "PHC visit kazhinju"},
+    {"id": "CS-04", "category": "code_switch", "reference": "marunnu regular aayi kazhikkunnu", "sample_hypothesis": "marunnu regular aayi kazhikkunnu"},
+    {"id": "CS-05", "category": "code_switch", "reference": "pani illaa feeding normal aanu", "sample_hypothesis": "pani illaa feeding normal aanu"}
+  ]
+}

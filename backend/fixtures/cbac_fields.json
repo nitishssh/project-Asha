@@ -1,0 +1,158 @@
+{
+  "programme": "ncd",
+  "title": "NHM NCD / CBAC Follow-up Checklist (Simulation)",
+  "schema_version": "1.0",
+  "simulation_only": true,
+  "fields": [
+    {
+      "name": "age_bracket",
+      "label": "Age Bracket",
+      "type": "enum",
+      "unit": "",
+      "required": true,
+      "allow_not_assessed": false,
+      "critical": false,
+      "allowed_values": ["30-39", "40-49", "50-59", "60+"]
+    },
+    {
+      "name": "tobacco_use",
+      "label": "Tobacco Use",
+      "type": "enum",
+      "unit": "",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["never", "past", "daily", "not_assessed"]
+    },
+    {
+      "name": "alcohol_use",
+      "label": "Alcohol Use",
+      "type": "enum",
+      "unit": "",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["no", "yes", "not_assessed"]
+    },
+    {
+      "name": "waist_circumference",
+      "label": "Waist Circumference",
+      "type": "number",
+      "unit": "cm",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": null
+    },
+    {
+      "name": "physical_activity",
+      "label": "Physical Activity (>=150 min/week)",
+      "type": "enum",
+      "unit": "",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["adequate", "inadequate", "not_assessed"]
+    },
+    {
+      "name": "family_history_ncd",
+      "label": "Family History of Hypertension/Diabetes",
+      "type": "enum",
+      "unit": "",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["yes", "no", "unknown", "not_assessed"]
+    },
+    {
+      "name": "BP_systolic",
+      "label": "BP Systolic",
+      "type": "number",
+      "unit": "mmHg",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": true,
+      "allowed_values": null
+    },
+    {
+      "name": "BP_diastolic",
+      "label": "BP Diastolic",
+      "type": "number",
+      "unit": "mmHg",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": true,
+      "allowed_values": null
+    },
+    {
+      "name": "facility_visit_occurred",
+      "label": "Facility / PHC Visit Occurred",
+      "type": "enum",
+      "unit": "",
+      "required": true,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["yes", "no", "not_assessed"]
+    },
+    {
+      "name": "date_of_visit",
+      "label": "Date of Visit",
+      "type": "date",
+      "unit": "ISO-8601",
+      "required": true,
+      "allow_not_assessed": false,
+      "critical": true,
+      "allowed_values": null
+    },
+    {
+      "name": "blood_glucose_random",
+      "label": "Random Blood Glucose",
+      "type": "number",
+      "unit": "mg/dL",
+      "required": false,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": null
+    },
+    {
+      "name": "medicine_name",
+      "label": "Prescribed Medicine Name",
+      "type": "string",
+      "unit": "",
+      "required": false,
+      "allow_not_assessed": true,
+      "critical": true,
+      "allowed_values": null
+    },
+    {
+      "name": "dose",
+      "label": "Prescribed Dose",
+      "type": "string",
+      "unit": "",
+      "required": false,
+      "allow_not_assessed": true,
+      "critical": true,
+      "allowed_values": null
+    },
+    {
+      "name": "medication_adherence",
+      "label": "Medication Adherence",
+      "type": "enum",
+      "unit": "",
+      "required": false,
+      "allow_not_assessed": true,
+      "critical": false,
+      "allowed_values": ["regular", "missed", "not_assessed"]
+    },
+    {
+      "name": "asha_notes",
+      "label": "ASHA Observation Notes",
+      "type": "string",
+      "unit": "",
+      "required": false,
+      "allow_not_assessed": false,
+      "critical": false,
+      "allowed_values": null
+    }
+  ]
+}

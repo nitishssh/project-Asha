@@ -1,0 +1,68 @@
+"""Observation extraction."""
+
+import re
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from typing import Annotated
+
+from ..assignments import assigned_patient
+from ..auth import Worker, current_worker, require_scope
+
+
+router = APIRouter(tags=["extraction"])
+
+Programme = Literal["newborn", "ncd"]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+WEIGHT = re.compile(r"(?<![\w.+/-])([0-9]{1,3}(?:\.[0-9]{1,3})?)\s*kg(?![\w/])", re.I)
+BP = re.compile(r"(?<![\w.+/-])([1-9][0-9]{0,2})\s*/\s*([1-9][0-9]{0,2})(?![\d.])\s*(mm\s*hg\b)?", re.I)
+
+
+class ExtractionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    programme: Programme
+    patient_reference: str = Field(min_length=1, max_length=64)
+    utterance: Text
+
+
+class ExtractionDraft(BaseModel):
+    schema_version: Literal["1.0"] = "1.0"
+    simulation_only: Literal[True] = True
+    programme: Programme
+    patient_reference: str
+    original_utterance: str
+    fields: dict[str, str | None]
+    missing_required_fields: list[str]
+    needs_confirmation: list[str]
+
+
+def extract_measurement(programme: Programme, text: str) -> tuple[str, str | None]:
+    if programme == "newborn":
+        weights = {weight for weight in WEIGHT.findall(text) if float(weight) > 0}
+        return "weight", f"{next(iter(weights))} kg" if len(weights) == 1 else None
+
+    readings = BP.findall(text)
+    values = {(systolic, diastolic) for systolic, diastolic, _ in readings}
+    if len(values) != 1 or not any(unit for _, _, unit in readings):
+        return "bp", None
+    systolic, diastolic = next(iter(values))
+    return "bp", f"{systolic}/{diastolic} mmHg"
+
+
+@router.post("/extract", response_model=ExtractionDraft)
+def extract(request: ExtractionRequest, worker: Worker = Depends(current_worker)) -> ExtractionDraft:
+    require_scope(worker, "visit:draft")
+    assignment = assigned_patient(request.patient_reference, worker)
+    if assignment.programme != request.programme:
+        raise HTTPException(422, "Programme does not match assignment")
+
+    field, value = extract_measurement(request.programme, request.utterance)
+    return ExtractionDraft(
+        programme=assignment.programme,
+        patient_reference=assignment.patient_reference,
+        original_utterance=request.utterance,
+        fields={field: value},
+        missing_required_fields=[field] if value is None else [],
+        needs_confirmation=[field],
+    )

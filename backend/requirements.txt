@@ -10,6 +10,7 @@ python-multipart>=0.0.12        # multipart/form-data for audio upload on /api/v
 python-dotenv>=1.0,<2.0
 pydantic>=2.9,<3.0
 pydantic-settings>=2.6,<3.0
+PyJWT>=2.10,<3.0
 
 # Database migration path: async SQLAlchemy works with local SQLite and pilot PostgreSQL.
 SQLAlchemy>=2.0,<3.0

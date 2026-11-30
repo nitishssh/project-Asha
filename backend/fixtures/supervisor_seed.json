@@ -1,0 +1,301 @@
+{
+  "clusters": [
+    {
+      "cluster_id": "cluster_rural_north",
+      "name": "Rural North Block (Synthetic)",
+      "workers": ["demo_rural_1", "demo_rural_2"]
+    },
+    {
+      "cluster_id": "cluster_urban_kochi",
+      "name": "Urban Kochi Ward (Synthetic)",
+      "workers": ["demo_urban_1"]
+    }
+  ],
+  "visits": [
+    {
+      "id": "V001",
+      "worker_id": "demo_rural_1",
+      "cluster_id": "cluster_rural_north",
+      "patient_ref": "A001",
+      "programme": "ssbsk",
+      "status": "completed",
+      "schema_version": "1.0",
+      "created_at": "2026-11-29T08:15:00Z",
+      "updated_at": "2026-11-29T08:30:00Z"
+    },
+    {
+      "id": "V002",
+      "worker_id": "demo_rural_1",
+      "cluster_id": "cluster_rural_north",
+      "patient_ref": "A002",
+      "programme": "ssbsk",
+      "status": "needs_review",
+      "schema_version": "1.0",
+      "created_at": "2026-11-29T09:10:00Z",
+      "updated_at": "2026-11-29T09:20:00Z"
+    },
+    {
+      "id": "V003",
+      "worker_id": "demo_rural_2",
+      "cluster_id": "cluster_rural_north",
+      "patient_ref": "A003",
+      "programme": "ncd",
+      "status": "draft",
+      "schema_version": "1.0",
+      "created_at": "2026-11-29T10:00:00Z",
+      "updated_at": "2026-11-29T10:12:00Z"
+    },
+    {
+      "id": "V004",
+      "worker_id": "demo_rural_2",
+      "cluster_id": "cluster_rural_north",
+      "patient_ref": "A004",
+      "programme": "ncd",
+      "status": "deferred",
+      "schema_version": "1.0",
+      "created_at": "2026-11-29T11:05:00Z",
+      "updated_at": "2026-11-29T11:10:00Z"
+    },
+    {
+      "id": "V005",
+      "worker_id": "demo_urban_1",
+      "cluster_id": "cluster_urban_kochi",
+      "patient_ref": "U001",
+      "programme": "ssbsk",
+      "status": "completed",
+      "schema_version": "1.0",
+      "created_at": "2026-11-29T08:45:00Z",
+      "updated_at": "2026-11-29T09:00:00Z"
+    },
+    {
+      "id": "V006",
+      "worker_id": "demo_urban_1",
+      "cluster_id": "cluster_urban_kochi",
+      "patient_ref": "U002",
+      "programme": "ncd",
+      "status": "needs_review",
+      "schema_version": "1.0",
+      "created_at": "2026-11-29T10:30:00Z",
+      "updated_at": "2026-11-29T10:42:00Z"
+    }
+  ],
+  "observations": [
+    {
+      "id": "OBS001",
+      "visit_id": "V001",
+      "field_name": "weight",
+      "value": "3.1",
+      "unit": "kg",
+      "source": "spoken",
+      "needs_confirmation": 0,
+      "utterance_excerpt": "Kunjinte bharam moonnu kilo nooru gram",
+      "confirmed_at": "2026-11-29T08:25:00Z",
+      "confirmed_by": "demo_rural_1"
+    },
+    {
+      "id": "OBS002",
+      "visit_id": "V001",
+      "field_name": "feeding_difficulty",
+      "value": "absent",
+      "unit": "",
+      "source": "spoken",
+      "needs_confirmation": 0,
+      "utterance_excerpt": "Feeding difficulty illaa",
+      "confirmed_at": "2026-11-29T08:25:00Z",
+      "confirmed_by": "demo_rural_1"
+    },
+    {
+      "id": "OBS003",
+      "visit_id": "V002",
+      "field_name": "weight",
+      "value": "2.2",
+      "unit": "kg",
+      "source": "spoken",
+      "needs_confirmation": 1,
+      "utterance_excerpt": "Kunjinte bharam randu kilo irunnooru gram",
+      "confirmed_at": null,
+      "confirmed_by": null
+    },
+    {
+      "id": "OBS004",
+      "visit_id": "V002",
+      "field_name": "feeding_difficulty",
+      "value": "Not captured",
+      "unit": "",
+      "source": "system",
+      "needs_confirmation": 1,
+      "utterance_excerpt": "",
+      "confirmed_at": null,
+      "confirmed_by": null
+    },
+    {
+      "id": "OBS005",
+      "visit_id": "V003",
+      "field_name": "BP_systolic",
+      "value": "150",
+      "unit": "mmHg",
+      "source": "spoken",
+      "needs_confirmation": 1,
+      "utterance_excerpt": "BP 150 by 96",
+      "confirmed_at": null,
+      "confirmed_by": null
+    },
+    {
+      "id": "OBS006",
+      "visit_id": "V003",
+      "field_name": "BP_diastolic",
+      "value": "96",
+      "unit": "mmHg",
+      "source": "spoken",
+      "needs_confirmation": 1,
+      "utterance_excerpt": "BP 150 by 96",
+      "confirmed_at": null,
+      "confirmed_by": null
+    },
+    {
+      "id": "OBS007",
+      "visit_id": "V004",
+      "field_name": "medicine_name",
+      "value": "Metformin 500mg",
+      "unit": "tablet",
+      "source": "spoken",
+      "needs_confirmation": 1,
+      "utterance_excerpt": "Metformin 500mg daily",
+      "confirmed_at": null,
+      "confirmed_by": null
+    },
+    {
+      "id": "OBS008",
+      "visit_id": "V005",
+      "field_name": "weight",
+      "value": "3.4",
+      "unit": "kg",
+      "source": "spoken",
+      "needs_confirmation": 0,
+      "utterance_excerpt": "Weight 3.4 kg",
+      "confirmed_at": "2026-11-29T08:55:00Z",
+      "confirmed_by": "demo_urban_1"
+    },
+    {
+      "id": "OBS009",
+      "visit_id": "V006",
+      "field_name": "BP_systolic",
+      "value": "140",
+      "unit": "mmHg",
+      "source": "spoken",
+      "needs_confirmation": 1,
+      "utterance_excerpt": "BP 140 by 90",
+      "confirmed_at": null,
+      "confirmed_by": null
+    }
+  ],
+  "follow_up_tasks": [
+    {
+      "id": "FUT001",
+      "visit_id": "V001",
+      "owner": "demo_rural_1",
+      "due_date": "2026-11-29",
+      "status": "completed"
+    },
+    {
+      "id": "FUT002",
+      "visit_id": "V002",
+      "owner": "demo_rural_1",
+      "due_date": "2026-12-01",
+      "status": "pending"
+    },
+    {
+      "id": "FUT003",
+      "visit_id": "V003",
+      "owner": "demo_rural_2",
+      "due_date": "2026-11-27",
+      "status": "overdue"
+    },
+    {
+      "id": "FUT004",
+      "visit_id": "V004",
+      "owner": "demo_rural_2",
+      "due_date": "2026-12-02",
+      "status": "pending"
+    },
+    {
+      "id": "FUT005",
+      "visit_id": "V006",
+      "owner": "demo_urban_1",
+      "due_date": "2026-11-28",
+      "status": "overdue"
+    }
+  ],
+  "referrals": [
+    {
+      "id": "REF001",
+      "visit_id": "V001",
+      "recipient": "anm_rural_north",
+      "status": "acknowledged",
+      "created_at": "2026-11-29T08:30:00Z"
+    },
+    {
+      "id": "REF002",
+      "visit_id": "V002",
+      "recipient": "anm_rural_north",
+      "status": "pending_ack",
+      "created_at": "2026-11-29T09:20:00Z"
+    },
+    {
+      "id": "REF003",
+      "visit_id": "V004",
+      "recipient": "anm_rural_north",
+      "status": "needs_clarification",
+      "created_at": "2026-11-29T11:10:00Z"
+    },
+    {
+      "id": "REF004",
+      "visit_id": "V005",
+      "recipient": "anm_urban_kochi",
+      "status": "closed",
+      "created_at": "2026-11-29T09:00:00Z"
+    }
+  ],
+  "sync_jobs": [
+    {
+      "id": "SYNC001",
+      "idempotency_key": "A001:2026-11-29:ssbsk:11111111-1111-4111-8111-111111111111",
+      "action": "submit_ssbsk_visit",
+      "status": "synced",
+      "payload": "{\"visit_id\": \"V001\"}",
+      "created_at": "2026-11-29T08:31:00Z"
+    },
+    {
+      "id": "SYNC002",
+      "idempotency_key": "A002:2026-11-29:ssbsk:22222222-2222-4222-8222-222222222222",
+      "action": "submit_ssbsk_referral",
+      "status": "pending",
+      "payload": "{\"visit_id\": \"V002\"}",
+      "created_at": "2026-11-29T09:21:00Z"
+    },
+    {
+      "id": "SYNC003",
+      "idempotency_key": "A003:2026-11-29:ncd:33333333-3333-4333-8333-333333333333",
+      "action": "submit_ncd_visit",
+      "status": "failed",
+      "payload": "{\"visit_id\": \"V003\"}",
+      "created_at": "2026-11-29T10:15:00Z"
+    },
+    {
+      "id": "SYNC004",
+      "idempotency_key": "U001:2026-11-29:ssbsk:44444444-4444-4444-8444-444444444444",
+      "action": "submit_ssbsk_visit",
+      "status": "synced",
+      "payload": "{\"visit_id\": \"V005\"}",
+      "created_at": "2026-11-29T09:01:00Z"
+    },
+    {
+      "id": "SYNC005",
+      "idempotency_key": "U002:2026-11-29:ncd:55555555-5555-4555-8555-555555555555",
+      "action": "submit_ncd_visit",
+      "status": "failed",
+      "payload": "{\"visit_id\": \"V006\"}",
+      "created_at": "2026-11-29T10:45:00Z"
+    }
+  ]
+}

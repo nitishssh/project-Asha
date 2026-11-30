@@ -27,3 +27,8 @@ local.properties
 .idea/
 .vscode/
 *.log
+
+# Node / PWA
+node_modules/
+dist/
+*.tsbuildinfo
