@@ -119,41 +119,44 @@ def submit_draft(
 ) -> SubmissionResponse:
     """Run every safety gate on the server, then hand the record to the simulated connector."""
     require_scope(worker, "visit:draft")
-    draft = owned_draft(draft_id, worker, drafts)
+    # Hold the draft's lock from the already-submitted check to recording the result, so
+    # two submits cannot both pass and an edit cannot slip in after the gates ran.
+    with drafts.locked(draft_id):
+        draft = owned_draft(draft_id, worker, drafts)
 
-    previous = drafts.get_submission(draft_id)
-    if previous is not None:
-        raise _blocked(
-            status.HTTP_409_CONFLICT, "draft_already_submitted",
-            f"Draft '{draft_id}' was already submitted at {previous.submitted_at}.",
-            "Nothing to do; the earlier simulated receipt stands.", "show_existing_receipt",
-            receipt=previous.receipt.model_dump(mode="json"),
+        previous = drafts.get_submission(draft_id)
+        if previous is not None:
+            raise _blocked(
+                status.HTTP_409_CONFLICT, "draft_already_submitted",
+                f"Draft '{draft_id}' was already submitted at {previous.submitted_at}.",
+                "Nothing to do; the earlier simulated receipt stands.", "show_existing_receipt",
+                receipt=previous.receipt.model_dump(mode="json"),
+            )
+
+        # Raises 404/403 when the patient is unknown or outside this worker's caseload.
+        identity = identities.verify_identity(IdentityVerificationRequest(
+            persona_id=persona_id(worker),
+            patient_ref=draft.patient_reference,
+            provided_identifiers=req.provided_identifiers,
+        ))
+        specs = {spec.name: spec for spec in forms.get_template(draft.programme).fields}
+        failures = evaluate_submission_gates(draft, specs, forms.validate_typed_value, identity)
+        if failures:
+            raise _blocked(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "submission_blocked",
+                f"Submission blocked by {len(failures)} safety gate failure(s).",
+                "Confirm the patient's identity, then capture and confirm each listed field.",
+                "resolve_blocked_fields",
+                failures=[failure.to_dict() for failure in failures],
+            )
+
+        submission = SubmissionResponse(
+            draft_id=draft_id,
+            patient_reference=draft.patient_reference,
+            programme=draft.programme,
+            submitted_at=datetime.now(timezone.utc).isoformat(),
+            submitted_by=worker.id,
+            receipt=simulate(CONNECTORS[draft.programme], SimulationStatus.delivered),
         )
-
-    # Raises 404/403 when the patient is unknown or outside this worker's caseload.
-    identity = identities.verify_identity(IdentityVerificationRequest(
-        persona_id=persona_id(worker),
-        patient_ref=draft.patient_reference,
-        provided_identifiers=req.provided_identifiers,
-    ))
-    specs = {spec.name: spec for spec in forms.get_template(draft.programme).fields}
-    failures = evaluate_submission_gates(draft, specs, forms._validate_typed_value, identity)
-    if failures:
-        raise _blocked(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "submission_blocked",
-            f"Submission blocked by {len(failures)} safety gate failure(s).",
-            "Confirm the patient's identity, then capture and confirm each listed field.",
-            "resolve_blocked_fields",
-            failures=[failure.to_dict() for failure in failures],
-        )
-
-    submission = SubmissionResponse(
-        draft_id=draft_id,
-        patient_reference=draft.patient_reference,
-        programme=draft.programme,
-        submitted_at=datetime.now(timezone.utc).isoformat(),
-        submitted_by=worker.id,
-        receipt=simulate(CONNECTORS[draft.programme], SimulationStatus.delivered),
-    )
-    drafts.record_submission(submission)
+        drafts.record_submission(submission, draft)
     return submission

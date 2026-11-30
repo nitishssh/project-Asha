@@ -24,6 +24,27 @@ ALL_CORRECTION_OPTIONS: list[CorrectionOption] = [
 RELIABLE_IDENTIFIERS = ("patient_name", "age", "household_id", "ward_or_guardian")
 
 
+def _normalise(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def _ward_or_guardian_matches(provided: str, guardian_or_landmark: str, ward: str) -> bool:
+    """Match a whole guardian name, landmark or ward, never a fragment.
+
+    "Anitha Kumari / Near Anganwadi 3" accepts "Anitha Kumari", "Near Anganwadi 3" or
+    the full string; "Ward 3, Rural North" accepts "Ward 3", "Rural North" or the full
+    string. A substring check would let a single letter count as a matching identifier.
+    """
+    provided = _normalise(provided)
+    if not provided:
+        return False
+    candidates = {_normalise(guardian_or_landmark), _normalise(ward)}
+    candidates.update(_normalise(part) for part in guardian_or_landmark.split("/"))
+    candidates.update(_normalise(part) for part in ward.split(","))
+    candidates.discard("")
+    return provided in candidates
+
+
 def _cap6_error(
     status_code: int,
     error: str,
@@ -108,9 +129,8 @@ class PatientIdentityService:
                 continue
             provided_norm = str(raw_val).strip().lower()
             if key == "ward_or_guardian":
-                ok = provided_norm and (
-                    provided_norm in target.guardian_or_landmark.lower()
-                    or provided_norm in target.ward.lower()
+                ok = _ward_or_guardian_matches(
+                    provided_norm, target.guardian_or_landmark, target.ward
                 )
             else:
                 ok = provided_norm == expected_map[key]

@@ -251,3 +251,74 @@ def test_receipts_that_read_as_real_submissions_are_rejected():
             submitted_at="2026-11-30T00:00:00+00:00", submitted_by="worker-rural-001",
             receipt=receipt,
         )
+
+
+def test_changing_the_unit_of_a_confirmed_critical_field_needs_reconfirmation(client, rural):
+    draft_id = create_draft(client, rural)
+    confirm(client, rural, draft_id, "weight", "date_of_visit")
+    response = client.patch(f"/api/v1/drafts/{draft_id}/fields", headers=rural, json={
+        "field": "weight", "unit": "lb",
+    })
+
+    weight = next(f for f in response.json()["fields"] if f["field"] == "weight")
+    assert weight["unit"] == "lb"
+    assert weight["confirmed_at"] is None
+    assert response.json()["edit_history"][-1]["new_unit"] == "lb"
+    assert failures(submit(client, rural, draft_id)) == {("unconfirmed_field", "weight")}
+
+
+@pytest.mark.parametrize("fragment", ["a", "an", "Kumari / Near"])
+def test_ward_or_guardian_fragment_does_not_count_as_a_match(client, rural, fragment):
+    draft_id = create_draft(client, rural)
+    confirm(client, rural, draft_id, "weight", "date_of_visit")
+
+    identifiers = {"patient_name": "Baby of Anitha K.", "ward_or_guardian": fragment}
+    assert failures(submit(client, rural, draft_id, identifiers)) == {("identity_not_verified", None)}
+
+
+@pytest.mark.parametrize("ward_or_guardian", ["Anitha Kumari", "near anganwadi 3", "Ward 3"])
+def test_whole_guardian_landmark_or_ward_counts_as_a_match(client, rural, ward_or_guardian):
+    draft_id = create_draft(client, rural)
+    confirm(client, rural, draft_id, "weight", "date_of_visit")
+
+    identifiers = {"patient_name": "Baby of Anitha K.", "ward_or_guardian": ward_or_guardian}
+    assert submit(client, rural, draft_id, identifiers).status_code == 200
+
+
+def test_concurrent_submits_produce_one_receipt(client, rural):
+    from concurrent.futures import ThreadPoolExecutor
+
+    draft_id = create_draft(client, rural)
+    confirm(client, rural, draft_id, "weight", "date_of_visit")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        statuses = sorted(r.status_code for r in pool.map(lambda _: submit(client, rural, draft_id), range(8)))
+
+    assert statuses == [200] + [409] * 7
+
+
+def test_submission_stores_the_draft_the_gates_checked():
+    from backend.schemas.draft_review import CreateDraftReviewRequest, EditDraftFieldRequest
+    from backend.services.draft_review_service import DraftReviewService
+
+    service = DraftReviewService()
+    draft = service.create_draft(CreateDraftReviewRequest(
+        patient_reference="A001", programme="ssbsk", utterance_excerpt="x",
+        observations=[{"field": "weight", "value": "2.8"}],
+    ), "demo_rural_1")
+    checked = service.get_draft(draft.draft_id)
+    service.edit_or_confirm_field(draft.draft_id, EditDraftFieldRequest(field="weight", value="9.9"), "demo_rural_1")
+
+    with service.locked(draft.draft_id):
+        service.record_submission(SubmissionResponse(
+            draft_id=draft.draft_id, patient_reference="A001", programme="ssbsk",
+            submitted_at="2026-11-30T00:00:00+00:00", submitted_by="worker-rural-001",
+            receipt=SimulationReceipt(
+                connector=MockConnector.ssbsk_anm, status=SimulationStatus.delivered,
+                request_id="sim-1", message="SIMULATION ONLY: test",
+            ),
+        ), checked)
+
+    stored = service.get_draft(draft.draft_id)
+    assert next(f for f in stored.fields if f.field == "weight").value == "2.8"
+    assert stored.submitted_at is not None

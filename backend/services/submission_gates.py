@@ -39,6 +39,9 @@ def _field_failures(
         return []
 
     if field.status == "not_assessed":
+        # Deliberately no confirmation check: "not assessed" records that nothing was
+        # measured, so there is no value to confirm. Fields that must be measured
+        # (allow_not_assessed=False, e.g. newborn weight) are blocked here instead.
         if spec is not None and not spec.allow_not_assessed:
             return [GateFailure("not_assessed_not_allowed", name, f"{field.label} must be measured; 'not assessed' is not allowed.")]
         return []

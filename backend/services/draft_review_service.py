@@ -1,5 +1,8 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
+import threading
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -60,14 +63,32 @@ class DraftReviewService:
     def __init__(self) -> None:
         self._drafts: dict[str, DraftReviewResponse] = {}
         self._submissions: dict[str, SubmissionResponse] = {}
+        self._locks: dict[str, threading.Lock] = {}
+        self._locks_guard = threading.Lock()
+
+    @contextmanager
+    def locked(self, draft_id: str) -> Iterator[None]:
+        """Serialise edits and submission of one draft.
+
+        FastAPI runs these sync routes in a thread pool, so without this a submit could
+        pass the gates while an edit lands, or two submits could both pass the
+        already-submitted check.
+        """
+        with self._locks_guard:
+            lock = self._locks.setdefault(draft_id, threading.Lock())
+        with lock:
+            yield
 
     def get_submission(self, draft_id: str) -> SubmissionResponse | None:
         return self._submissions.get(draft_id)
 
-    def record_submission(self, submission: SubmissionResponse) -> None:
-        draft = self.get_draft(submission.draft_id)
+    def record_submission(self, submission: SubmissionResponse, checked: DraftReviewResponse) -> None:
+        """Store the submission and lock the draft. Call while holding locked(draft_id).
+
+        `checked` is the draft the gates passed, so the stored record is exactly what was checked.
+        """
         self._submissions[submission.draft_id] = submission
-        self._drafts[submission.draft_id] = draft.model_copy(
+        self._drafts[submission.draft_id] = checked.model_copy(
             update={"submitted_at": submission.submitted_at, "submitted_by": submission.submitted_by}
         )
 
@@ -181,6 +202,12 @@ class DraftReviewService:
     def edit_or_confirm_field(
         self, draft_id: str, req: EditDraftFieldRequest, worker_id: str
     ) -> DraftReviewResponse:
+        with self.locked(draft_id):
+            return self._edit_or_confirm_field(draft_id, req, worker_id)
+
+    def _edit_or_confirm_field(
+        self, draft_id: str, req: EditDraftFieldRequest, worker_id: str
+    ) -> DraftReviewResponse:
         draft = self.get_draft(draft_id)
         if draft.submitted_at is not None:
             raise _cap6_error(
@@ -210,6 +237,9 @@ class DraftReviewService:
 
         new_val = current.value if req.value is None else req.value.strip()
         value_changed = req.value is not None and new_val != (current.value or "")
+        new_unit = current.unit if req.unit is None else (req.unit.strip() or None)
+        # A unit change alters the recorded measurement (2.8 kg -> 2.8 lb) just like a value change.
+        unit_changed = new_unit != current.unit
 
         if req.value is not None and new_val == "":
             # Clearing a field explicitly marks it Not captured
@@ -235,31 +265,34 @@ class DraftReviewService:
                 }
             )
         else:
+            measurement_changed = value_changed or unit_changed
             is_not_assessed = (new_val or "").lower() == "not_assessed"
             new_status = (
                 "not_assessed"
                 if is_not_assessed
-                else ("edited" if value_changed or current.status == "edited" else current.status)
+                else ("edited" if measurement_changed or current.status == "edited" else current.status)
             )
             if new_status == "not_captured" and new_val:
                 new_status = "edited"
 
-            if value_changed:
-                edit_history.append(
-                    {
-                        "field": req.field,
-                        "previous_value": current.value,
-                        "new_value": new_val,
-                        "edited_by": worker_id,
-                        "edited_at_utc": now_utc,
-                    }
-                )
+            if measurement_changed:
+                entry = {
+                    "field": req.field,
+                    "previous_value": current.value,
+                    "new_value": new_val,
+                    "edited_by": worker_id,
+                    "edited_at_utc": now_utc,
+                }
+                if unit_changed:
+                    entry["previous_unit"] = current.unit
+                    entry["new_unit"] = new_unit
+                edit_history.append(entry)
 
             if req.confirm:
                 needs_conf = False
                 confirmed_at = now_utc
                 confirmed_by = worker_id
-            elif value_changed and current.critical:
+            elif measurement_changed and current.critical:
                 needs_conf = True
                 confirmed_at = None
                 confirmed_by = None
@@ -272,9 +305,9 @@ class DraftReviewService:
                 update={
                     "value": new_val,
                     "display_value": new_val if new_val else "Not captured",
-                    "unit": req.unit if req.unit is not None else current.unit,
+                    "unit": new_unit,
                     "status": new_status,
-                    "source": "edited" if value_changed else current.source,
+                    "source": "edited" if measurement_changed else current.source,
                     "original_value": (
                         current.original_value or current.value
                         if value_changed
