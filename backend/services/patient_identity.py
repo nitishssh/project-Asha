@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 from uuid import uuid4
@@ -210,14 +211,18 @@ class PatientIdentityService:
 
         # defer_visit
         deferred_id = f"def-{uuid4().hex[:8]}"
+        now_utc = datetime.now(timezone.utc).isoformat()
         self._deferred_visits.append(
             {
                 "id": deferred_id,
                 "persona_id": req.persona_id,
                 "patient_ref": target.patient_ref,
+                "patient_name": target.patient_name,
+                "programme": target.programme,
                 "status": "deferred",
                 "reason": "identity_not_confirmed",
                 "note": req.defer_note or "Identity could not be confirmed",
+                "created_at_utc": now_utc,
             }
         )
         return IdentityResolutionResponse(
@@ -228,3 +233,11 @@ class PatientIdentityService:
             deferred_visit_id=deferred_id,
             message="SIMULATION ONLY: Visit deferred (reason: identity_not_confirmed).",
         )
+
+    def list_deferred_visits(self, persona_id: str) -> list[dict]:
+        """Return deferred visit records scoped to the given ASHA persona."""
+        return [
+            dict(item)
+            for item in self._deferred_visits
+            if item.get("persona_id") == persona_id
+        ]

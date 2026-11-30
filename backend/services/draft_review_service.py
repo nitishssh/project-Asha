@@ -192,6 +192,15 @@ class DraftReviewService:
         self._store.insert_draft(draft)
         return draft
 
+    def list_drafts(self, worker_id: str) -> list[DraftReviewResponse]:
+        """Return all drafts created by the given worker, most recently updated first."""
+        return [self.get_draft(draft_id) for draft_id, _ in self._store.list_draft_ids(worker_id)]
+
+    def get_draft_updated_at(self, draft_id: str) -> str | None:
+        """Return the last-updated UTC timestamp for a draft."""
+        stored = self._store.load_draft(draft_id)
+        return stored["updated_at"] if stored else None
+
     def get_draft(self, draft_id: str) -> DraftReviewResponse:
         stored = self._store.load_draft(draft_id)
         if stored is None:
@@ -202,6 +211,7 @@ class DraftReviewService:
                 fix="Create a structured draft via POST /api/v1/drafts/review first.",
                 recovery="create_or_reload_draft",
             )
+        stored.pop("updated_at")
         missing_req, unconf_crit, review_status = self._recompute_status(stored["fields"])
         return DraftReviewResponse(
             **stored,

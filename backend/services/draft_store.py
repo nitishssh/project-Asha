@@ -103,6 +103,15 @@ class DraftStore:
                 [_edit_row(draft_id, entry) for entry in entries],
             )
 
+    def list_draft_ids(self, worker_id: str) -> list[tuple[str, str]]:
+        """(draft id, updated_at) for a worker's drafts, most recently updated first."""
+        with self.db.reading() as conn:
+            rows = conn.execute(
+                "SELECT id, updated_at FROM draft WHERE worker_id = ? ORDER BY updated_at DESC, rowid DESC",
+                (worker_id,),
+            ).fetchall()
+        return [(row["id"], row["updated_at"]) for row in rows]
+
     def load_draft(self, draft_id: str) -> dict[str, Any] | None:
         """Return the stored draft as plain data (derived review fields are computed by the caller)."""
         with self.db.reading() as conn:
@@ -125,6 +134,7 @@ class DraftStore:
             "risk_flags": json.loads(draft["risk_flags"]),
             "submitted_at": draft["submitted_at"],
             "submitted_by": draft["submitted_by"],
+            "updated_at": draft["updated_at"],
             "fields": [
                 DraftFieldItem(**{
                     **{c: row[c] for c in FIELD_COLUMNS},

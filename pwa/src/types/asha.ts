@@ -89,6 +89,11 @@ export interface SimulatedReferral {
   updated_at: string;
 }
 
+export type SyncJobStatus =
+  | "queued_offline"
+  | "simulation_delivered"
+  | "simulation_failed";
+
 export interface SyncJobRecord {
   id: string;
   idempotency_key: string;
@@ -96,11 +101,49 @@ export interface SyncJobRecord {
   patient_ref: string;
   programme: Programme;
   worker_id: string;
-  status: "queued_offline" | "simulation_delivered";
+  status: SyncJobStatus;
   receipt_id?: string;
   receipt_message?: string;
+  error_message?: string;
+  retry_count?: number;
+  last_attempt_utc?: string;
   created_at: string;
   draft: ExtractionDraft;
+}
+
+export interface DaySummaryTotals {
+  assignedTotal: number;
+  completed: number;
+  deferred: number;
+  draft: number;
+  draftsNeedsReview: number;
+  draftsReadyToSubmit: number;
+  followUp: number;
+  referralTotal: number;
+  referralsUnresolved: number;
+  referralByStatus: Record<ReferralStatus, number>;
+  failedSync: number;
+  queuedOffline: number;
+  deliveredSync: number;
+}
+
+export interface DaySummaryExportPayload {
+  simulation_only: true;
+  schema_version: "1.0";
+  disclaimer: string;
+  persona_id: string;
+  generated_at_utc: string;
+  last_synced_utc: string | null;
+  source_provenance: string;
+  totals: DaySummaryTotals;
+  reconciliation_items: {
+    pending_drafts: Array<{ visit_id: string; patient_ref: string; programme: Programme; review_status: string }>;
+    deferred_visits: Array<{ visit_id: string; patient_ref: string; note: string }>;
+    unresolved_referrals: Array<{ id: string; patient_ref: string; status: ReferralStatus; summary: string }>;
+    failed_sync_jobs: Array<{ id: string; idempotency_key: string; patient_ref: string; error_message?: string }>;
+    queued_offline_jobs: Array<{ id: string; idempotency_key: string; patient_ref: string }>;
+  };
+  export_text: string;
 }
 
 export interface LocalVisitState {

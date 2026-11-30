@@ -202,6 +202,10 @@ class ReferralService:
             referrals=visible,
         )
 
+    def list_referrals_by_asha(self, asha_persona_id: str) -> list[ReferralRecordResponse]:
+        """Return all referrals originated by the given ASHA persona, newest first."""
+        return self._load("asha_persona_id = ?", (asha_persona_id,))
+
     def get_referral(self, referral_id: str) -> ReferralRecordResponse:
         found = self._load("id = ?", (referral_id,))
         record = found[0] if found else None

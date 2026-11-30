@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Wifi, WifiOff } from "lucide-react";
+import { AlertTriangle, Wifi, WifiOff } from "lucide-react";
 import { AnmInbox } from "./components/AnmInbox";
 import { DayPlan } from "./components/DayPlan";
 import { DaySummary } from "./components/DaySummary";
@@ -7,6 +7,7 @@ import { DemoEntry } from "./components/DemoEntry";
 import { SupervisorView } from "./components/SupervisorView";
 import { VisitFlow } from "./components/VisitFlow";
 import { PERSONAS, SYNTHETIC_HOUSEHOLDS } from "./data/syntheticData";
+import { retrySyncJobs } from "./lib/daySummary";
 import {
   createInitialNavState,
   openVoiceCapture,
@@ -46,6 +47,7 @@ export function App() {
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
   const [simulateOffline, setSimulateOffline] = useState<boolean>(false);
+  const [simulateSyncFailure, setSimulateSyncFailure] = useState<boolean>(false);
 
   const [visitStates, setVisitStates] = useState<Record<string, LocalVisitState>>(
     () => loadVisitStates()
@@ -126,9 +128,18 @@ export function App() {
     setVisitStates(nextVisitStates);
     saveVisitStates(nextVisitStates);
 
+    const shouldFail = !isOffline && simulateSyncFailure;
+    const jobStatus = isOffline
+      ? "queued_offline"
+      : shouldFail
+        ? "simulation_failed"
+        : "simulation_delivered";
+
     const receiptMessage = isOffline
       ? `SIMULATION ONLY (QUEUED OFFLINE): Saved locally with key ${idempotencyKey}. Will sync when online.`
-      : `SIMULATION ONLY: Mock ${visit.programme.toUpperCase()} connector accepted (${receiptId}).`;
+      : shouldFail
+        ? `SIMULATION ONLY (FAILED): Mock ${visit.programme.toUpperCase()} connector failed. Retry from Evening Summary with preserved key ${idempotencyKey}.`
+        : `SIMULATION ONLY: Mock ${visit.programme.toUpperCase()} connector accepted (${receiptId}).`;
 
     const newJob: SyncJobRecord = {
       id: `job-${generateUuidV4().slice(0, 8)}`,
@@ -137,9 +148,12 @@ export function App() {
       patient_ref: visit.patient_ref,
       programme: visit.programme,
       worker_id: visit.assigned_to,
-      status: isOffline ? "queued_offline" : "simulation_delivered",
-      receipt_id: isOffline ? undefined : receiptId,
+      status: jobStatus,
+      receipt_id: jobStatus === "simulation_delivered" ? receiptId : undefined,
       receipt_message: receiptMessage,
+      error_message: shouldFail ? receiptMessage : undefined,
+      retry_count: 0,
+      last_attempt_utc: isOffline ? undefined : nowIso,
       created_at: nowIso,
       draft,
     };
@@ -149,7 +163,7 @@ export function App() {
     setSyncJobs(nextJobs);
     saveSyncJobs(nextJobs);
 
-    if (!isOffline) {
+    if (jobStatus === "simulation_delivered") {
       setLastSynced(nowIso);
       saveLastSynced(nowIso);
     }
@@ -186,26 +200,31 @@ export function App() {
       saveReferrals(nextRefs);
     }
 
-    return { receiptMessage, queuedOffline: isOffline };
+    return { receiptMessage, queuedOffline: isOffline, failedSync: shouldFail };
   };
 
-  const handleRetrySync = () => {
+  const handleRetrySync = (jobId?: string) => {
     if (isOffline) return;
     const nowIso = new Date().toISOString();
-    const updatedJobs = syncJobs.map((job) => {
-      if (job.status !== "queued_offline") return job;
-      const receiptId = `sim-${generateUuidV4().slice(0, 8)}`;
-      return {
-        ...job,
-        status: "simulation_delivered" as const,
-        receipt_id: receiptId,
-        receipt_message: `SIMULATION ONLY: Synced queued record (${receiptId}).`,
-      };
+    const updatedJobs = retrySyncJobs(syncJobs, {
+      targetJobId: jobId,
+      workerId: persona,
+      isOffline,
+      simulateFailure: simulateSyncFailure,
+      generateReceiptId: () => `sim-${generateUuidV4().slice(0, 8)}`,
+      nowUtc: nowIso,
     });
+    const newlyDelivered = updatedJobs.some(
+      (job, idx) =>
+        job.status === "simulation_delivered" &&
+        syncJobs[idx]?.status !== "simulation_delivered"
+    );
     setSyncJobs(updatedJobs);
     saveSyncJobs(updatedJobs);
-    setLastSynced(nowIso);
-    saveLastSynced(nowIso);
+    if (newlyDelivered) {
+      setLastSynced(nowIso);
+      saveLastSynced(nowIso);
+    }
   };
 
   const handleTransitionReferral = (
@@ -266,6 +285,18 @@ export function App() {
             >
               {isOffline ? <WifiOff className="h-3.5 w-3.5" /> : <Wifi className="h-3.5 w-3.5" />}
               {simulateOffline ? "Simulated Offline: ON" : "Simulate Offline Mode"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSimulateSyncFailure((prev) => !prev)}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-bold ${
+                simulateSyncFailure
+                  ? "border-rose-400 bg-rose-100 text-rose-950"
+                  : "border-slate-300 bg-white text-slate-700"
+              }`}
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {simulateSyncFailure ? "Sync Failure Sim: ON" : "Simulate Sync Failure"}
             </button>
           </div>
         </div>
@@ -364,12 +395,17 @@ export function App() {
                   />
                 ) : (
                   <DaySummary
+                    personaId={persona}
                     visits={personaVisits}
                     visitStates={visitStates}
                     referrals={referrals}
                     syncJobs={syncJobs}
                     isOffline={isOffline}
                     onRetrySync={handleRetrySync}
+                    onOpenVisit={(v) => {
+                      setActiveVisit(v);
+                      setNavState((prev) => openVoiceCapture(prev, v.id));
+                    }}
                   />
                 )}
               </div>
