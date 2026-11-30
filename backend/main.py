@@ -29,6 +29,13 @@ class VisitStatus(str, Enum):
     confirmed = "confirmed"
 
 
+class ReferralStatus(str, Enum):
+    pending = "pending"
+    sent = "sent"
+    accepted = "accepted"
+    rejected = "rejected"
+
+
 class IntakeRequest(BaseModel):
     programme: Programme = Programme.newborn
     utterance: str = Field(min_length=1, max_length=2000)
@@ -65,6 +72,10 @@ class ReferralRequest(BaseModel):
     reason: str
     destination: str
     simulation_outcome: SimulationStatus = SimulationStatus.pending
+
+
+class ReferralStatusRequest(BaseModel):
+    status: ReferralStatus
 
 
 class NcdSimulationRequest(BaseModel):
@@ -139,6 +150,7 @@ def database():
                 )
             """)
             connection.execute("CREATE INDEX IF NOT EXISTS idx_records_worker_kind ON records(worker, kind)")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_records_kind_status ON records(kind, json_extract(payload, '$.status'))")
             yield connection
     finally:
         connection.close()
@@ -323,9 +335,65 @@ def simulate_referral(request: ReferralRequest, user: User = Depends(current_use
     assigned_patient(request.patient_reference, user)
     receipt = simulate(MockConnector.ssbsk_anm, request.simulation_outcome).model_dump(mode="json")
     item = {"id": str(uuid4()), **request.model_dump(exclude={"simulation_outcome"}),
-            "created_by": user.id, "status": receipt["status"], "simulation_only": True,
+            "created_by": user.id, "status": ReferralStatus.pending.value, "updated_at": now(), "simulation_only": True,
             "message": receipt["message"], "receipt": receipt}
     insert_record("referral", item)
+    return item
+
+
+@app.get("/api/v1/referrals")
+def list_referrals(user: User = Depends(current_user)) -> dict:
+    require(user, "referral:create")
+    with database() as connection:
+        rows = connection.execute(
+            "SELECT payload FROM records WHERE worker = ? AND kind = 'referral' ORDER BY rowid DESC",
+            (user.id,),
+        ).fetchall()
+    return {"items": [json.loads(row[0]) for row in rows], "simulation_only": True}
+
+
+@app.get("/api/v1/referrals/{referral_id}")
+def get_referral(referral_id: str, user: User = Depends(current_user)) -> dict:
+    require(user, "referral:create")
+    with database() as connection:
+        row = connection.execute(
+            "SELECT payload FROM records WHERE id = ? AND worker = ? AND kind = 'referral'",
+            (referral_id, user.id),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Referral not found")
+    return json.loads(row[0])
+
+
+@app.patch("/api/v1/referrals/{referral_id}/status")
+def update_referral_status(referral_id: str, request: ReferralStatusRequest, user: User = Depends(current_user)) -> dict:
+    require(user, "referral:create")
+    allowed = {
+        ReferralStatus.pending: {ReferralStatus.sent, ReferralStatus.rejected},
+        ReferralStatus.sent: {ReferralStatus.accepted, ReferralStatus.rejected},
+        ReferralStatus.accepted: set(),
+        ReferralStatus.rejected: set(),
+    }
+    with database() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            "SELECT payload FROM records WHERE id = ? AND worker = ? AND kind = 'referral'",
+            (referral_id, user.id),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Referral not found")
+        item = json.loads(row[0])
+        current = ReferralStatus(item["status"])
+        if request.status not in allowed[current]:
+            raise HTTPException(status_code=409, detail=f"Invalid referral transition: {current} -> {request.status}")
+        item["status"] = request.status.value
+        item["updated_at"] = now()
+        updated = connection.execute(
+            "UPDATE records SET payload = ? WHERE id = ? AND worker = ? AND kind = 'referral'",
+            (json.dumps(item), referral_id, user.id),
+        )
+        if updated.rowcount != 1:
+            raise HTTPException(status_code=409, detail="Referral changed or is no longer owned by this worker")
     return item
 
 

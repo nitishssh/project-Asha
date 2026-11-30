@@ -85,3 +85,21 @@ def test_extraction_rate_limit_returns_429(client, monkeypatch):
     assert client.post("/api/v1/extract", headers=headers, json=payload).status_code == 200
     limited = client.post("/api/v1/extract", headers=headers, json=payload)
     assert limited.status_code == 429
+
+
+def test_referral_status_is_persistent_and_invalid_transitions_are_rejected(client):
+    headers = auth(client)
+    created = client.post(
+        "/api/v1/referrals/simulate-send", headers=headers,
+        json={"patient_reference": "SYN-NB-001", "reason": "review", "destination": "ANM"},
+    )
+    assert created.status_code == 200
+    referral_id = created.json()["id"]
+    updated = client.patch(f"/api/v1/referrals/{referral_id}/status", headers=headers, json={"status": "sent"})
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "sent"
+    invalid = client.patch(f"/api/v1/referrals/{referral_id}/status", headers=headers, json={"status": "pending"})
+    assert invalid.status_code == 409
+    listed = client.get("/api/v1/referrals", headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()["items"][0]["status"] == "sent"
