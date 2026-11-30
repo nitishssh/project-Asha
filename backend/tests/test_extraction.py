@@ -2,12 +2,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.routers.extraction import get_extractor
 
 
 @pytest.fixture
 def client():
+    # These cases cover the offline regex rules, even when a Claude key is set.
+    app.dependency_overrides[get_extractor] = lambda: None
     with TestClient(app) as test_client:
         yield test_client
+    app.dependency_overrides.pop(get_extractor, None)
 
 
 @pytest.fixture
