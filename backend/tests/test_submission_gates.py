@@ -1,4 +1,5 @@
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
@@ -297,7 +298,7 @@ def test_concurrent_submits_produce_one_receipt(client, rural):
     assert statuses == [200] + [409] * 7
 
 
-def test_submission_stores_the_draft_the_gates_checked():
+def test_submission_refuses_a_draft_changed_after_the_gates_ran():
     from backend.schemas.draft_review import CreateDraftReviewRequest, EditDraftFieldRequest
     from backend.services.draft_review_service import DraftReviewService
 
@@ -309,7 +310,7 @@ def test_submission_stores_the_draft_the_gates_checked():
     checked = service.get_draft(draft.draft_id)
     service.edit_or_confirm_field(draft.draft_id, EditDraftFieldRequest(field="weight", value="9.9"), "demo_rural_1")
 
-    with service.locked(draft.draft_id):
+    with pytest.raises(HTTPException) as refused, service.locked(draft.draft_id):
         service.record_submission(SubmissionResponse(
             draft_id=draft.draft_id, patient_reference="A001", programme="ssbsk",
             submitted_at="2026-11-30T00:00:00+00:00", submitted_by="worker-rural-001",
@@ -319,6 +320,10 @@ def test_submission_stores_the_draft_the_gates_checked():
             ),
         ), checked)
 
+    assert refused.value.status_code == 409
+    assert refused.value.detail["error"] == "draft_changed_since_check"
     stored = service.get_draft(draft.draft_id)
-    assert next(f for f in stored.fields if f.field == "weight").value == "2.8"
-    assert stored.submitted_at is not None
+    # The later edit is kept, and nothing was submitted.
+    assert next(f for f in stored.fields if f.field == "weight").value == "9.9"
+    assert stored.submitted_at is None
+    assert service.get_submission(draft.draft_id) is None

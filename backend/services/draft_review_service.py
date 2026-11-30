@@ -2,13 +2,14 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
-import threading
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from fastapi import HTTPException, status
 
+from ..db import Database, get_database
+from .draft_store import DraftStore
 from ..schemas.draft_review import (
     CreateDraftReviewRequest,
     DraftFieldItem,
@@ -60,37 +61,41 @@ def _cap6_error(
 class DraftReviewService:
     """Manages structured draft creation, inline edits with provenance, 'Not captured' fields, and confirmation audits."""
 
-    def __init__(self) -> None:
-        self._drafts: dict[str, DraftReviewResponse] = {}
-        self._submissions: dict[str, SubmissionResponse] = {}
-        self._locks: dict[str, threading.Lock] = {}
-        self._locks_guard = threading.Lock()
+    def __init__(self, db: Database | None = None) -> None:
+        self._store = DraftStore(db or get_database())
 
     @contextmanager
     def locked(self, draft_id: str) -> Iterator[None]:
-        """Serialise edits and submission of one draft.
+        """Run edits or a submission of a draft as one database transaction.
 
-        FastAPI runs these sync routes in a thread pool, so without this a submit could
-        pass the gates while an edit lands, or two submits could both pass the
-        already-submitted check.
+        Everything inside commits together or not at all, and writers are serialised,
+        so a submit cannot pass the gates while an edit lands, and two submits cannot
+        both pass the already-submitted check.
         """
-        with self._locks_guard:
-            lock = self._locks.setdefault(draft_id, threading.Lock())
-        with lock:
+        with self._store.db.transaction():
             yield
 
     def get_submission(self, draft_id: str) -> SubmissionResponse | None:
-        return self._submissions.get(draft_id)
+        return self._store.load_submission(draft_id)
 
     def record_submission(self, submission: SubmissionResponse, checked: DraftReviewResponse) -> None:
         """Store the submission and lock the draft. Call while holding locked(draft_id).
 
-        `checked` is the draft the gates passed, so the stored record is exactly what was checked.
+        `checked` is the draft the gates passed. If the stored draft no longer matches it,
+        the submission is refused rather than recording values nobody checked or
+        discarding a later edit. The route holds one transaction from the gates to here,
+        so this only trips when a caller skips that.
         """
-        self._submissions[submission.draft_id] = submission
-        self._drafts[submission.draft_id] = checked.model_copy(
-            update={"submitted_at": submission.submitted_at, "submitted_by": submission.submitted_by}
-        )
+        current = self.get_draft(submission.draft_id)
+        if current.fields != checked.fields or current.submitted_at is not None:
+            raise _cap6_error(
+                status_code=status.HTTP_409_CONFLICT,
+                error="draft_changed_since_check",
+                detail=f"Draft '{submission.draft_id}' changed after the safety gates ran.",
+                fix="Review the draft again and resubmit.",
+                recovery="reload_and_resubmit",
+            )
+        self._store.insert_submission(submission, checked)
 
     def _load_expected_fields(self, programme: str) -> list[dict[str, Any]]:
         path = _TEMPLATE_PATHS.get(programme)
@@ -184,12 +189,12 @@ class DraftReviewService:
             risk_flags=list(req.risk_flags),
             edit_history=[],
         )
-        self._drafts[draft.draft_id] = draft
+        self._store.insert_draft(draft)
         return draft
 
     def get_draft(self, draft_id: str) -> DraftReviewResponse:
-        draft = self._drafts.get(draft_id)
-        if draft is None:
+        stored = self._store.load_draft(draft_id)
+        if stored is None:
             raise _cap6_error(
                 status_code=status.HTTP_404_NOT_FOUND,
                 error="draft_not_found",
@@ -197,7 +202,13 @@ class DraftReviewService:
                 fix="Create a structured draft via POST /api/v1/drafts/review first.",
                 recovery="create_or_reload_draft",
             )
-        return draft
+        missing_req, unconf_crit, review_status = self._recompute_status(stored["fields"])
+        return DraftReviewResponse(
+            **stored,
+            missing_required_fields=missing_req,
+            unconfirmed_critical_fields=unconf_crit,
+            review_status=review_status,  # type: ignore[arg-type]
+        )
 
     def edit_or_confirm_field(
         self, draft_id: str, req: EditDraftFieldRequest, worker_id: str
@@ -331,5 +342,6 @@ class DraftReviewService:
                 "edit_history": edit_history,
             }
         )
-        self._drafts[draft_id] = updated_draft
+        self._store.update_field(draft_id, updated_item)
+        self._store.append_edits(draft_id, edit_history[len(draft.edit_history):])
         return updated_draft
