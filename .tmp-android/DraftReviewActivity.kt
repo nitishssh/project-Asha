@@ -46,6 +46,9 @@ class DraftReviewActivity : Activity() {
         title = "Asha Voice"
         window.statusBarColor = Color.rgb(7, 22, 31)
         window.navigationBarColor = Color.rgb(7, 22, 31)
+        window.navigationBarDividerColor = Color.rgb(7, 22, 31)
+        window.isNavigationBarContrastEnforced = false
+        window.decorView.setBackgroundColor(Color.rgb(7, 22, 31))
         speech = AndroidReadbackSpeech(
             this,
             onAvailability = { readback.updateSpeechAvailability(it) },
@@ -64,7 +67,11 @@ class DraftReviewActivity : Activity() {
             setPadding(dp(20), dp(20), dp(20), dp(28))
             setBackgroundColor(Color.rgb(7, 22, 31))
         }
-        scroll = ScrollView(this).apply { addView(content) }
+        scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(7, 22, 31))
+            isFillViewport = true
+            addView(content)
+        }
         scroll.setOnApplyWindowInsetsListener { view, insets ->
             view.setPadding(
                 insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
