@@ -25,12 +25,15 @@ private const val STALL_TIMEOUT_MS = 3_000L
 class DraftReviewActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var speech: AndroidReadbackSpeech
+    private lateinit var capture: AndroidSpeechCapture
     private lateinit var readback: MeasurementReadback
     private lateinit var scroll: ScrollView
     private lateinit var content: LinearLayout
     private lateinit var availabilityNotice: TextView
     private lateinit var review: LinearLayout
     private var timeout: Runnable? = null
+    private var captureState = "ready"
+    private lateinit var captureAction: TextView
 
     private data class RetainedReview(
         val draft: StructuredDraftState?,
@@ -49,6 +52,12 @@ class DraftReviewActivity : Activity() {
             onProgress = { readback.progress(it) },
             onComplete = { readback.complete(it) },
             onFailure = { readback.failed(it) }
+        )
+        capture = AndroidSpeechCapture(
+            this,
+            onState = { state -> captureState = state; updateCaptureAction() },
+            onTranscript = { transcript -> availabilityNotice.text = "Heard:  $transcript"; availabilityNotice.visibility = View.VISIBLE },
+            onError = { message -> captureState = "error"; availabilityNotice.text = message; availabilityNotice.visibility = View.VISIBLE; updateCaptureAction() }
         )
         readback = MeasurementReadback(speech, ::restartTimeout, ::renderReview)
         content = column().apply {
@@ -91,15 +100,16 @@ class DraftReviewActivity : Activity() {
             setTextColor(Color.rgb(143, 209, 194))
             setPadding(0, dp(24), 0, dp(12))
         })
-        content.addView(TextView(this).apply {
+        captureAction = TextView(this).apply {
             text = "Load demo visit"
             gravity = android.view.Gravity.CENTER
             textSize = 20f
             setTextColor(Color.rgb(7, 22, 31))
             background = rounded(Color.rgb(143, 209, 194), 24)
             setPadding(0, dp(18), 0, dp(18))
-            setOnClickListener { openSample("ncd") }
-        })
+            setOnClickListener { onCaptureAction() }
+        }
+        content.addView(captureAction)
         content.addView(TextView(this).apply {
             text = "Loads a synthetic visit for review"
             gravity = android.view.Gravity.CENTER
@@ -130,6 +140,7 @@ class DraftReviewActivity : Activity() {
             }
         }
         renderReview()
+        updateCaptureAction()
     }
 
     override fun onRetainNonConfigurationInstance(): Any =
@@ -143,6 +154,7 @@ class DraftReviewActivity : Activity() {
     override fun onDestroy() {
         restartTimeout(null)
         speech.close()
+        capture.close()
         super.onDestroy()
     }
 
@@ -272,6 +284,32 @@ class DraftReviewActivity : Activity() {
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun onCaptureAction() {
+        when (captureState) {
+            "ready", "error", "transcribed" -> {
+                availabilityNotice.visibility = View.GONE
+                capture.start()
+            }
+            "starting", "listening", "processing" -> capture.stop()
+        }
+    }
+
+    private fun updateCaptureAction() {
+        if (!::captureAction.isInitialized) return
+        captureAction.text = when (captureState) {
+            "starting" -> "Starting microphone…"
+            "listening" -> "Stop recording"
+            "processing" -> "Transcribing…"
+            "transcribed" -> "Record another note"
+            "error" -> "Try voice again"
+            else -> "Tap to speak"
+        }
+        captureAction.setTextColor(if (captureState == "listening") Color.WHITE else Color.rgb(7, 22, 31))
+        captureAction.background = rounded(
+            if (captureState == "listening") Color.rgb(208, 117, 106) else Color.rgb(143, 209, 194), 24
+        )
     }
 
     private fun styleReview(view: View) {
