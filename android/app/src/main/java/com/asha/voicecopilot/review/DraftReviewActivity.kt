@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -24,6 +25,7 @@ class DraftReviewActivity : Activity() {
     private lateinit var readback: MeasurementReadback
     private lateinit var scroll: ScrollView
     private lateinit var content: LinearLayout
+    private lateinit var availabilityNotice: TextView
     private lateinit var review: LinearLayout
     private var timeout: Runnable? = null
 
@@ -38,6 +40,7 @@ class DraftReviewActivity : Activity() {
         title = "Measurement review"
         speech = AndroidReadbackSpeech(
             this,
+            onAvailability = { readback.updateSpeechAvailability(it) },
             onProgress = { readback.progress(it) },
             onComplete = { readback.complete(it) },
             onFailure = { readback.failed(it) }
@@ -64,6 +67,10 @@ class DraftReviewActivity : Activity() {
             isChecked = retained?.silent == true
             setOnCheckedChangeListener { _, checked -> readback.setSilent(checked) }
         })
+        availabilityNotice = TextView(this).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        content.addView(availabilityNotice)
         content.addView(button("Open newborn draft") { openSample("ssbsk") })
         content.addView(button("Open NCD draft") { openSample("ncd") })
         review = column()
@@ -104,18 +111,32 @@ class DraftReviewActivity : Activity() {
     }
 
     private fun renderReview() {
+        availabilityNotice.text = when (readback.speechAvailability) {
+            SpeechAvailability.CHECKING, SpeechAvailability.READY -> ""
+            SpeechAvailability.MISSING_LANGUAGE_DATA ->
+                "Malayalam speech data is missing. Use visual review, or install it in your device's text-to-speech settings for audio."
+            SpeechAvailability.LANGUAGE_UNSUPPORTED ->
+                "This speech engine does not support Malayalam. Use visual review."
+            SpeechAvailability.ENGINE_UNAVAILABLE ->
+                "The speech engine could not start. Use visual review."
+        }
+        availabilityNotice.visibility = if (availabilityNotice.text.isEmpty()) View.GONE else View.VISIBLE
         val offset = scroll.scrollY
         review.removeAllViews()
         val draft = readback.draft ?: return
         val confirmed = readback.state == ReadbackState.CONFIRMED
         val status = when (readback.state) {
             ReadbackState.IDLE -> ""
-            ReadbackState.PENDING -> "Reading the critical values. Follow along below."
+            ReadbackState.PENDING -> if (readback.speechAvailability == SpeechAvailability.CHECKING) {
+                "Preparing Malayalam audio..."
+            } else {
+                "Reading the critical values. Follow along below."
+            }
             ReadbackState.FINISHED -> "Readback complete. Review the values before confirming."
             ReadbackState.VISUAL -> if (readback.silentMode) {
                 "Silent mode is on. Review the values visually."
             } else {
-                "Review the values visually. Audio is unavailable or stopped."
+                "Review the values visually before confirming."
             }
             ReadbackState.CONFIRMED -> "Demo draft confirmed."
         }
@@ -129,7 +150,7 @@ class DraftReviewActivity : Activity() {
         })
         if (!confirmed && !readback.silentMode) {
             review.addView(button("Replay readback") { readback.replay() }.apply {
-                isEnabled = readback.state != ReadbackState.PENDING
+                isEnabled = readback.canReplay
             })
         }
         val displayedFields = draft.fields.filter { it.value != null || it.required }
