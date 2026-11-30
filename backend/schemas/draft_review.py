@@ -1,5 +1,7 @@
 from typing import Any, Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from ..mock_connectors import SimulationReceipt
 
 
 class DraftFieldItem(BaseModel):
@@ -49,3 +51,33 @@ class DraftReviewResponse(BaseModel):
     review_status: Literal["needs_review", "ready_to_submit"]
     risk_flags: list[str]
     edit_history: list[dict[str, Any]]
+    submitted_at: str | None = None
+    submitted_by: str | None = None
+
+
+class SubmitDraftRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Re-checked on the server: at least 2 must match the assigned patient's record.
+    provided_identifiers: dict[str, str | int] = Field(default_factory=dict)
+
+
+SIMULATION_LABEL = "SIMULATION ONLY: not sent to any government system."
+
+
+class SubmissionResponse(BaseModel):
+    simulation_only: Literal[True] = True
+    display_label: Literal["SIMULATION ONLY: not sent to any government system."] = SIMULATION_LABEL
+    draft_id: str
+    patient_reference: str
+    programme: Literal["ssbsk", "ncd"]
+    submitted_at: str
+    submitted_by: str
+    receipt: SimulationReceipt
+
+    @field_validator("receipt")
+    @classmethod
+    def receipt_must_read_as_simulation(cls, receipt: SimulationReceipt) -> SimulationReceipt:
+        # A simulated outcome must never be presentable as a real government submission.
+        if not receipt.simulation_only or not receipt.message.startswith("SIMULATION ONLY"):
+            raise ValueError("Simulated receipts must be labelled SIMULATION ONLY")
+        return receipt

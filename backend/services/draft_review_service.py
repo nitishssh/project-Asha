@@ -11,6 +11,7 @@ from ..schemas.draft_review import (
     DraftFieldItem,
     DraftReviewResponse,
     EditDraftFieldRequest,
+    SubmissionResponse,
 )
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"
@@ -58,6 +59,17 @@ class DraftReviewService:
 
     def __init__(self) -> None:
         self._drafts: dict[str, DraftReviewResponse] = {}
+        self._submissions: dict[str, SubmissionResponse] = {}
+
+    def get_submission(self, draft_id: str) -> SubmissionResponse | None:
+        return self._submissions.get(draft_id)
+
+    def record_submission(self, submission: SubmissionResponse) -> None:
+        draft = self.get_draft(submission.draft_id)
+        self._submissions[submission.draft_id] = submission
+        self._drafts[submission.draft_id] = draft.model_copy(
+            update={"submitted_at": submission.submitted_at, "submitted_by": submission.submitted_by}
+        )
 
     def _load_expected_fields(self, programme: str) -> list[dict[str, Any]]:
         path = _TEMPLATE_PATHS.get(programme)
@@ -170,6 +182,14 @@ class DraftReviewService:
         self, draft_id: str, req: EditDraftFieldRequest
     ) -> DraftReviewResponse:
         draft = self.get_draft(draft_id)
+        if draft.submitted_at is not None:
+            raise _cap6_error(
+                status_code=status.HTTP_409_CONFLICT,
+                error="draft_already_submitted",
+                detail=f"Draft '{draft_id}' was submitted at {draft.submitted_at} and can no longer change.",
+                fix="Start a new visit draft to record a correction.",
+                recovery="create_new_draft",
+            )
         target_idx = next(
             (i for i, f in enumerate(draft.fields) if f.field == req.field),
             None,
