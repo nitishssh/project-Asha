@@ -31,6 +31,7 @@ class DraftReviewActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var availabilityNotice: TextView
     private lateinit var review: LinearLayout
+    private lateinit var introPanel: LinearLayout
     private var timeout: Runnable? = null
     private var captureState = "ready"
     private lateinit var captureAction: TextView
@@ -44,6 +45,7 @@ class DraftReviewActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = "Asha Voice"
+        actionBar?.hide()
         window.statusBarColor = Color.rgb(7, 22, 31)
         window.navigationBarColor = Color.rgb(7, 22, 31)
         window.navigationBarDividerColor = Color.rgb(7, 22, 31)
@@ -82,26 +84,28 @@ class DraftReviewActivity : Activity() {
         setContentView(scroll)
 
         val retained = lastNonConfigurationInstance as? RetainedReview
-        content.addView(TextView(this).apply {
+        introPanel = column()
+        content.addView(introPanel)
+        introPanel.addView(TextView(this).apply {
             text = "ASHA VOICE"
             textSize = 13f
             setTextColor(Color.rgb(143, 209, 194))
             letterSpacing = .16f
             setTypeface(null, Typeface.BOLD)
         })
-        content.addView(TextView(this).apply {
+        introPanel.addView(TextView(this).apply {
             text = "Speak naturally.\nWe’ll structure the visit."
             textSize = 30f
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
             setPadding(0, dp(18), 0, dp(8))
         })
-        content.addView(TextView(this).apply {
+        introPanel.addView(TextView(this).apply {
             text = "Voice-first capture for every field visit"
             textSize = 15f
             setTextColor(Color.rgb(166, 185, 192))
         })
-        content.addView(TextView(this).apply {
+        introPanel.addView(TextView(this).apply {
             text = "●  READY TO CAPTURE"
             textSize = 12f
             setTextColor(Color.rgb(143, 209, 194))
@@ -116,15 +120,15 @@ class DraftReviewActivity : Activity() {
             setPadding(0, dp(18), 0, dp(18))
             setOnClickListener { onCaptureAction() }
         }
-        content.addView(captureAction)
-        content.addView(TextView(this).apply {
+        introPanel.addView(captureAction)
+        introPanel.addView(TextView(this).apply {
             text = "Loads a synthetic visit for review"
             gravity = android.view.Gravity.CENTER
             textSize = 13f
             setTextColor(Color.rgb(166, 185, 192))
             setPadding(0, dp(12), 0, dp(18))
         })
-        content.addView(Switch(this).apply {
+        introPanel.addView(Switch(this).apply {
             text = "Silent mode for this session"
             setTextColor(Color.WHITE)
             isChecked = retained?.silent == true
@@ -133,9 +137,9 @@ class DraftReviewActivity : Activity() {
         availabilityNotice = TextView(this).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        content.addView(availabilityNotice)
-        content.addView(button("Open newborn draft") { openSample("ssbsk") })
-        content.addView(button("Open NCD draft") { openSample("ncd") })
+        introPanel.addView(availabilityNotice)
+        introPanel.addView(button("Open newborn draft") { openSample("ssbsk") })
+        introPanel.addView(button("Open NCD draft") { openSample("ncd") })
         review = column()
         content.addView(review)
 
@@ -188,7 +192,9 @@ class DraftReviewActivity : Activity() {
         availabilityNotice.visibility = if (availabilityNotice.text.isEmpty()) View.GONE else View.VISIBLE
         val offset = scroll.scrollY
         review.removeAllViews()
-        val draft = readback.draft ?: return
+        val draft = readback.draft
+        introPanel.visibility = if (draft == null) View.VISIBLE else View.GONE
+        if (draft == null) return
         val confirmed = readback.state == ReadbackState.CONFIRMED
         val status = when (readback.state) {
             ReadbackState.IDLE -> ""
@@ -229,7 +235,7 @@ class DraftReviewActivity : Activity() {
                 text = listOf(field.label, field.displayValue.replace('_', ' '), unit)
                     .filter(String::isNotBlank).joinToString(" · ")
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            if (!confirmed) row.addView(button("Edit") { editField(draft, field) }.apply {
+            if (!confirmed) row.addView(editButton { editField(draft, field) }.apply {
                 contentDescription = "Edit ${field.label}"
             })
             review.addView(row)
@@ -282,7 +288,19 @@ class DraftReviewActivity : Activity() {
         setTextColor(Color.rgb(143, 209, 194))
         background = rounded(Color.rgb(17, 40, 49), 16)
         minHeight = dp(48)
+        textSize = 15f
         setPadding(dp(12), 0, dp(12), 0)
+        setOnClickListener { action() }
+    }
+
+    private fun editButton(action: () -> Unit) = Button(this).apply {
+        text = "Edit"
+        textSize = 13f
+        setTextColor(Color.rgb(143, 209, 194))
+        background = rounded(Color.rgb(17, 40, 49), 12)
+        minHeight = dp(40)
+        minimumWidth = dp(72)
+        setPadding(dp(8), 0, dp(8), 0)
         setOnClickListener { action() }
     }
 
