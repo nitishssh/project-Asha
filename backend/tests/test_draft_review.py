@@ -4,12 +4,20 @@ from fastapi.testclient import TestClient
 from backend.main import app
 
 
+def _login(client, persona="rural"):
+    res = client.post("/api/v1/auth/login", json={
+        "email": f"asha.{persona}@example.demo", "password": f"demo-{persona}-123",
+    })
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
 def test_create_draft_review_populates_not_captured_and_preserves_utterance():
     with TestClient(app) as client:
+        headers = _login(client)
         res = client.post(
             "/api/v1/drafts/review",
+            headers=headers,
             json={
-                "worker_id": "demo_rural_1",
                 "patient_reference": "A001",
                 "programme": "ssbsk",
                 "utterance_excerpt": "കുഞ്ഞിന്റെ ഭാരം രണ്ട് കിലോ എണ്ണൂറ് ഗ്രാം",
@@ -43,10 +51,11 @@ def test_create_draft_review_populates_not_captured_and_preserves_utterance():
 
 def test_edit_and_confirm_draft_fields_transitions_to_ready_to_submit():
     with TestClient(app) as client:
+        headers = _login(client)
         create_res = client.post(
             "/api/v1/drafts/review",
+            headers=headers,
             json={
-                "worker_id": "demo_rural_1",
                 "patient_reference": "A001",
                 "programme": "ssbsk",
                 "utterance_excerpt": "Weight 2.8 kg",
@@ -66,8 +75,8 @@ def test_edit_and_confirm_draft_fields_transitions_to_ready_to_submit():
         # Edit weight -> status="edited", original_value="2.8", edit_history appended
         edit_res = client.patch(
             f"/api/v1/drafts/{draft_id}/fields",
+            headers=headers,
             json={
-                "worker_id": "demo_rural_1",
                 "field": "weight",
                 "value": "2.9",
                 "confirm": False,
@@ -94,8 +103,8 @@ def test_edit_and_confirm_draft_fields_transitions_to_ready_to_submit():
         ]:
             patch_res = client.patch(
                 f"/api/v1/drafts/{draft_id}/fields",
+                headers=headers,
                 json={
-                    "worker_id": "demo_rural_1",
                     "field": fname,
                     "value": val,
                     "confirm": True,
@@ -103,7 +112,7 @@ def test_edit_and_confirm_draft_fields_transitions_to_ready_to_submit():
             )
             assert patch_res.status_code == 200
 
-        final_res = client.get(f"/api/v1/drafts/{draft_id}")
+        final_res = client.get(f"/api/v1/drafts/{draft_id}", headers=headers)
         assert final_res.status_code == 200
         final_body = final_res.json()
         assert final_body["review_status"] == "ready_to_submit"
@@ -117,7 +126,8 @@ def test_edit_and_confirm_draft_fields_transitions_to_ready_to_submit():
 
 def test_missing_draft_id_returns_404_cap6():
     with TestClient(app) as client:
-        res = client.get("/api/v1/drafts/drf-nonexistent")
+        headers = _login(client)
+        res = client.get("/api/v1/drafts/drf-nonexistent", headers=headers)
     assert res.status_code == 404
     detail = res.json()["detail"]
     assert detail["error"] == "draft_not_found"

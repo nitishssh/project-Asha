@@ -54,7 +54,7 @@ class FormTemplateService:
             fields=fields,
         )
 
-    def _validate_typed_value(
+    def validate_typed_value(
         self, spec: ChecklistFieldSpec, raw_str: str, submitted_sex: str | None
     ) -> str | None:
         if spec.type == "number":
@@ -191,7 +191,7 @@ class FormTemplateService:
                     valid_values[entry.field] = "not_assessed"
                 continue
 
-            error_reason = self._validate_typed_value(spec, raw_str, submitted_sex)
+            error_reason = self.validate_typed_value(spec, raw_str, submitted_sex)
             if error_reason is not None:
                 invalid_fields.append(InvalidFieldDetail(field=entry.field, reason=error_reason))
                 continue

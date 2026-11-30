@@ -243,10 +243,13 @@ def test_validate_ssbsk_rejects_not_assessed_on_weight():
 
 def test_ncd_draft_review_works_with_expanded_cbac_fixture():
     with TestClient(app) as client:
+        login = client.post("/api/v1/auth/login", json={
+            "email": "asha.rural@example.demo", "password": "demo-rural-123",
+        })
         res = client.post(
             "/api/v1/drafts/review",
+            headers={"Authorization": f"Bearer {login.json()['access_token']}"},
             json={
-                "worker_id": "demo_rural_1",
                 "patient_reference": "A002",
                 "programme": "ncd",
                 "utterance_excerpt": "BP 140 by 90, cough more than 2 weeks",
