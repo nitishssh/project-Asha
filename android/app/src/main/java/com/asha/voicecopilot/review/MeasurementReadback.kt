@@ -12,6 +12,13 @@ internal interface ReadbackSpeech {
     fun stop()
 }
 
+internal enum class SpeechAvailability {
+    CHECKING, READY, MISSING_LANGUAGE_DATA, LANGUAGE_UNSUPPORTED, ENGINE_UNAVAILABLE;
+
+    val canAttemptSpeech: Boolean
+        get() = this == CHECKING || this == READY
+}
+
 internal enum class ReadbackState {
     IDLE, PENDING, FINISHED, VISUAL, CONFIRMED
 }
@@ -31,6 +38,13 @@ internal class MeasurementReadback(
         private set
     var state = ReadbackState.IDLE
         private set
+
+    var speechAvailability = SpeechAvailability.CHECKING
+        private set
+
+    val canReplay: Boolean
+        get() = !silentMode && speechAvailability == SpeechAvailability.READY &&
+            state in setOf(ReadbackState.FINISHED, ReadbackState.VISUAL)
 
     val canConfirm: Boolean
         get() = draft?.missingRequiredFields?.isEmpty() == true &&
@@ -63,8 +77,15 @@ internal class MeasurementReadback(
         if (field in spokenFields) start() else onChanged()
     }
 
+    fun updateSpeechAvailability(availability: SpeechAvailability) {
+        if (speechAvailability == availability) return
+        speechAvailability = availability
+        if (!availability.canAttemptSpeech && state == ReadbackState.PENDING) showVisual()
+        else onChanged()
+    }
+
     fun replay() {
-        if (!silentMode && draft != null && state != ReadbackState.CONFIRMED) start()
+        if (canReplay) start()
     }
 
     fun progress(id: String) {
@@ -112,7 +133,7 @@ internal class MeasurementReadback(
                     it.isNotBlank() && it != "ISO-8601"
                 }).joinToString(" ")
             }
-        if (silentMode || text.isBlank()) {
+        if (silentMode || !speechAvailability.canAttemptSpeech || text.isBlank()) {
             showVisual()
             return
         }

@@ -128,6 +128,61 @@ class MeasurementReadbackTest {
         assertTrue(speech.utterances.isEmpty())
     }
 
+    @Test
+    fun missingMalayalamImmediatelyEnablesVisualReviewAndDisablesReplay() {
+        review.open(draft())
+        val pendingId = speech.utterances.single().first
+
+        review.updateSpeechAvailability(SpeechAvailability.MISSING_LANGUAGE_DATA)
+        assertEquals(ReadbackState.VISUAL, review.state)
+        assertEquals(1, speech.stops)
+        assertNull(timeout)
+        assertTrue(review.canConfirm)
+        assertFalse(review.canReplay)
+        assertEquals(ReviewStatus.NEEDS_REVIEW, review.draft?.reviewStatus)
+        review.replay()
+        review.complete(pendingId)
+        assertEquals(1, speech.utterances.size)
+        assertEquals(ReadbackState.VISUAL, review.state)
+
+        review.open(draft(patient = "second"))
+        assertEquals(1, speech.utterances.size)
+        review.confirm("worker")
+        assertEquals(ReadbackState.CONFIRMED, review.state)
+    }
+
+    @Test
+    fun readinessAfterTimeoutRequiresReplayAndRespectsSilentMode() {
+        review.open(draft())
+        assertFalse(review.canReplay)
+        review.failed(speech.utterances.single().first)
+        review.setSilent(true)
+        review.updateSpeechAvailability(SpeechAvailability.READY)
+        review.replay()
+        assertEquals(1, speech.utterances.size)
+        assertFalse(review.canReplay)
+        assertTrue(review.canConfirm)
+
+        review.setSilent(false)
+        assertEquals(ReadbackState.PENDING, review.state)
+        review.complete(speech.utterances.last().first)
+        assertTrue(review.canReplay)
+    }
+
+    @Test
+    fun readinessAfterTimeoutDoesNotAutomaticallyReadSensitiveValues() {
+        review.open(draft())
+        review.failed(speech.utterances.single().first)
+        review.updateSpeechAvailability(SpeechAvailability.READY)
+
+        assertEquals(1, speech.utterances.size)
+        assertEquals(ReadbackState.VISUAL, review.state)
+        assertTrue(review.canReplay)
+        review.replay()
+        assertEquals(2, speech.utterances.size)
+        assertFalse(review.canConfirm)
+    }
+
     private fun draft(weight: String? = "2.8", patient: String = "first"): StructuredDraftState {
         val values = mapOf(
             "weight" to weight,
