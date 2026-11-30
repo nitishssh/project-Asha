@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
@@ -11,6 +11,11 @@ class ChecklistFieldSpec(BaseModel):
     allow_not_assessed: bool
     critical: bool
     allowed_values: list[str] | None = None
+    cbac_section: str | None = None
+    nhm_reference: str | None = None
+    applicability: str | None = None
+    referral_trigger: list[str] | None = None
+    scoring: dict[str, int] | None = None
 
 
 class ProgrammeFormTemplateResponse(BaseModel):
@@ -20,6 +25,8 @@ class ProgrammeFormTemplateResponse(BaseModel):
     schema_version: str = "1.0"
     required_count: int
     optional_count: int
+    nhm_source: dict[str, Any] | None = None
+    part_a_scoring: dict[str, Any] | None = None
     fields: list[ChecklistFieldSpec]
 
 
@@ -40,6 +47,17 @@ class InvalidFieldDetail(BaseModel):
     reason: str
 
 
+class CbacAssessmentSummary(BaseModel):
+    part_a_score: int
+    part_a_max_score: int = 10
+    high_risk_threshold: int = 4
+    high_risk_flagged: bool
+    score_complete: bool
+    missing_for_scoring: list[str]
+    part_b_referral_triggers: list[str]
+    referral_recommended: bool
+
+
 class ChecklistValidationResponse(BaseModel):
     simulation_only: Literal[True] = True
     programme: Literal["ssbsk", "ncd"]
@@ -50,3 +68,4 @@ class ChecklistValidationResponse(BaseModel):
     invalid_fields: list[InvalidFieldDetail]
     not_assessed_fields: list[str]
     unknown_fields: list[str]
+    cbac_assessment: CbacAssessmentSummary | None = None

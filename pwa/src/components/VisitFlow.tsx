@@ -1018,6 +1018,35 @@ export function VisitFlow({
                   </span>
                 </div>
 
+                {checklistStatus.cbacAssessment && (
+                  <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-700 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900">
+                        CBAC Part A Score: {checklistStatus.cbacAssessment.partAScore}/
+                        {checklistStatus.cbacAssessment.partAMaxScore}
+                        {checklistStatus.cbacAssessment.scoreComplete ? "" : " (partial)"}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          checklistStatus.cbacAssessment.referralRecommended
+                            ? "bg-amber-100 text-amber-900"
+                            : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {checklistStatus.cbacAssessment.referralRecommended
+                          ? "Protocol Screening Referral Triggered (Simulation)"
+                          : "Routine Follow-up"}
+                      </span>
+                    </div>
+                    {checklistStatus.cbacAssessment.partBReferralTriggers.length > 0 && (
+                      <div className="text-[11px] text-amber-900">
+                        Part B triggers:{" "}
+                        {checklistStatus.cbacAssessment.partBReferralTriggers.join(", ")}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   <div className="text-[11px] font-bold uppercase text-slate-600">
                     Required Fields ({requiredSpecs.length})
