@@ -552,8 +552,8 @@ Synthesized from this review's findings. Each task derives from a specific findi
 
 - [x] **T6 (P1, human: ~30min / CC: ~10min)** — Security — Scope patient API to demo_persona_id
   - Surfaced by: Section 3 — missing cross-persona scope check
-  - Files: `backend/src/api/patients.ts`
-  - Verify: authenticated worker assignment checks prevent cross-persona patient access; covered by `backend/test_auth.py::test_worker_can_read_own_plan_but_not_other_persona_patient`
+  - Files: `backend/assignments.py`, `backend/services/patient_identity.py`
+  - Verify: authenticated worker assignment checks prevent cross-persona patient access; covered by `backend/tests/test_worker_auth.py::test_workers_can_only_read_their_assignments` and `backend/tests/test_patient_identity.py::test_cross_persona_patient_access_returns_403`
 
 - [ ] **T7 [NOT STARTED] (P2, human: ~1h / CC: ~15min)** — Performance — Implement Claude API prompt caching for extraction
   - Surfaced by: Section 7 — system prompt + schema is constant; caching reduces cost and latency
@@ -562,8 +562,8 @@ Synthesized from this review's findings. Each task derives from a specific findi
 
 - [x] **T8 (P2, human: ~30min / CC: ~5min)** — Architecture — Add schema_version to extraction JSON output
   - Surfaced by: Section 10 — schema versioning prevents historical record breakage on form evolution
-  - Files: `backend/main.py`
-  - Verify: extracted responses always include `schema_version: "1.0"`; covered by `backend/test_main.py::test_newborn_extraction_requires_assignment_and_returns_schema`
+  - Files: `backend/routers/extraction.py`
+  - Verify: extracted responses always include `schema_version: "1.0"`; covered by `backend/tests/test_extraction.py::test_measurement_drafts`
 
 ## NOT in scope
 - Autonomous diagnosis or prescription

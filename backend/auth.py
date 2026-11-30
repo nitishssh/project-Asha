@@ -17,10 +17,7 @@ class Worker(BaseModel):
     name: str
     role: str = "asha_worker"
     persona: str
-    scopes: tuple[str, ...] = (
-        "profile:read", "day_plan:read", "patient:read_assigned", "visit:draft",
-        "visit:confirm", "follow_up:create", "referral:create", "sync:read", "sync:retry",
-    )
+    scopes: tuple[str, ...] = ("profile:read", "patient:read_assigned", "visit:draft")
 
 
 class LoginRequest(BaseModel):
@@ -45,7 +42,6 @@ WORKERS = {
 ISSUER = "asha-voice-copilot"
 AUDIENCE = "asha-api"
 TOKEN_SECONDS = 1800
-JWT_EXPIRES_MINUTES = TOKEN_SECONDS // 60
 SIGNING_KEY = os.getenv("ASHA_JWT_SECRET") or secrets.token_hex(32)
 if len(SIGNING_KEY.encode()) < 32:
     raise RuntimeError("ASHA_JWT_SECRET must contain at least 32 bytes")
@@ -71,20 +67,6 @@ def login(request: LoginRequest) -> TokenResponse:
     return TokenResponse(access_token=token, expires_in=TOKEN_SECONDS, user=worker)
 
 
-User = Worker
-
-
-def authenticate(email: str, password: str) -> Worker | None:
-    try:
-        return login(LoginRequest(email=email, password=password)).user
-    except HTTPException:
-        return None
-
-
-def issue_token(user: Worker) -> str:
-    return login(LoginRequest(email=user.email, password=f"demo-{user.persona}-123")).access_token
-
-
 def current_worker(credentials: HTTPAuthorizationCredentials | None = Depends(BEARER)) -> Worker:
     if credentials is None:
         raise unauthorized()
@@ -100,17 +82,6 @@ def current_worker(credentials: HTTPAuthorizationCredentials | None = Depends(BE
     return worker
 
 
-def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(BEARER)) -> Worker:
-    return current_worker(credentials)
-
-
-def require_scope(worker: Worker, scope: str) -> Worker:
+def require_scope(worker: Worker, scope: str) -> None:
     if scope not in worker.scopes:
         raise HTTPException(403, "Insufficient scope")
-    return worker
-
-
-def require_role(worker: Worker, role: str) -> Worker:
-    if worker.role != role:
-        raise HTTPException(403, "Insufficient role")
-    return worker

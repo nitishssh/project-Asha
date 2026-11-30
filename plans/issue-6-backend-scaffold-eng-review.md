@@ -1,5 +1,11 @@
 # Engineering Review — Issue #6 Backend Scaffold
 
+> **Status: historical.** This review was written against the earlier single-file backend.
+> The line references below (`backend/main.py:90-321`, `backend/test_main.py`, `backend/test_auth.py`)
+> no longer exist. Since then the routers have been split under `backend/routers/`, a missing
+> `ASHA_JWT_SECRET` now gets a random per-process key, and CORS uses an allowlist. The async
+> SQLAlchemy/PostgreSQL migration (R4) has not started and no database dependencies are installed yet.
+
 Target: current branch diff, narrowed to the backend scaffold
 Branch: `feature/voice-copilot-mvp`
 Review basis: current backend code, scaffold plan, TRD/PRD requirements, and `pytest -q` runtime evidence.

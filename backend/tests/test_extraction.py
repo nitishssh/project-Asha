@@ -35,6 +35,7 @@ def test_measurement_drafts(client, rural_headers, programme, reference, note, f
     assert body["needs_confirmation"] == [field]
     assert body["missing_required_fields"] == ([field] if expected is None else [])
     assert body["simulation_only"]
+    assert body["schema_version"] == "1.0"
 
 
 def test_extraction_checks_worker_assignment_and_programme(client, rural_headers):

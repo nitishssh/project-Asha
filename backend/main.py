@@ -1,23 +1,36 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pathlib import Path
 
 from .routers import auth, connector, day_plan, drafts, extraction, forms, patients, personas, referrals, supervisor, sync, voice
 
+
 app = FastAPI(title="ASHA Voice Copilot API")
-DB_PATH = Path(__file__).with_name("asha-demo.sqlite3")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:4173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 for router in (
-    auth.router, extraction.router, sync.router, connector.router, supervisor.router,
-    patients.router, day_plan.router, forms.router, drafts.router, voice.router,
-    personas.router, referrals.router,
+    auth.router,
+    extraction.router,
+    sync.router,
+    connector.router,
+    supervisor.router,
+    patients.router,
+    day_plan.router,
+    forms.router,
+    drafts.router,
+    voice.router,
+    personas.router,
+    referrals.router,
 ):
     app.include_router(router, prefix="/api/v1")
 
