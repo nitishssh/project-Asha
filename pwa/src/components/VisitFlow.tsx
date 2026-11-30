@@ -21,13 +21,23 @@ import {
   searchAssignedCaseload,
   type IdentifierKey,
 } from "../lib/identityGate";
+import { BackendError, extractOnServer, transcribeOnServer } from "../lib/backendClient";
 import { buildManualDraft, formatCacheAge } from "../lib/offlineCache";
+import { MAX_RECORDING_SECONDS, recordingToWav } from "../lib/wav";
 import type {
   ExtractedObservation,
   ExtractionDraft,
+  ExtractorKind,
   HouseholdVisit,
   LocalVisitState,
 } from "../types/asha";
+
+const EXTRACTOR_LABELS: Record<ExtractorKind, string> = {
+  claude: "Extracted by Claude",
+  rules: "Server rules (Claude not configured)",
+  rules_fallback: "Server rules (Claude unavailable)",
+  on_device: "On-device rules",
+};
 
 interface VisitFlowProps {
   visit: HouseholdVisit;
@@ -118,16 +128,61 @@ export function VisitFlow({
     queuedOffline: boolean;
   } | null>(null);
 
+  const [isExtracting, setIsExtracting] = useState(false);
+  const [extractNotice, setExtractNotice] = useState<string | null>(null);
+  // Server speech-to-text is tried first; once it reports it isn't set up, use the browser's.
+  const [serverAsrUnavailable, setServerAsrUnavailable] = useState(false);
+
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordingTimerRef = useRef<number | null>(null);
+  const extractRequestRef = useRef(0);
 
   const safetyGate = useMemo(
     () => evaluateSafetyGates(identityConfirmed, draft),
     [identityConfirmed, draft]
   );
 
-  const handleExtract = (text: string, source: "spoken" | "typed") => {
+  const handleExtract = async (text: string, source: "spoken" | "typed") => {
     if (!text.trim()) return;
-    const extracted = extractObservations(text, visit.programme, visit.patient_ref, source);
+    const requestId = ++extractRequestRef.current;
+    const onDevice = (): ExtractionDraft => ({
+      ...extractObservations(text, visit.programme, visit.patient_ref, source),
+      extractor: "on_device",
+    });
+
+    let extracted: ExtractionDraft;
+    if (isOffline) {
+      extracted = onDevice();
+      setExtractNotice("Offline: fields extracted on this device.");
+    } else {
+      setIsExtracting(true);
+      try {
+        const server = await extractOnServer(text, visit, source);
+        if (server.extractor === "claude") {
+          extracted = server;
+          setExtractNotice(null);
+        } else {
+          // The on-device rules understand more (e.g. Malayalam number words) than the
+          // server's regex fallback, so only a Claude draft replaces them.
+          extracted = onDevice();
+          setExtractNotice(
+            server.extractor === "rules_fallback"
+              ? "Claude was unavailable — fields extracted on this device. Check every field."
+              : "Claude isn't configured on the server — fields extracted on this device."
+          );
+        }
+      } catch (err) {
+        extracted = onDevice();
+        const reason = err instanceof BackendError ? err.message : "unexpected error";
+        setExtractNotice(`Server extraction unavailable (${reason}) — fields extracted on this device.`);
+      } finally {
+        if (requestId === extractRequestRef.current) setIsExtracting(false);
+      }
+    }
+    // A newer extraction started while this one was in flight; keep the newer result.
+    if (requestId !== extractRequestRef.current) return;
+
     setDraft(extracted);
     onSaveDraft(visit.id, {
       visit_id: visit.id,
@@ -138,10 +193,76 @@ export function VisitFlow({
     });
   };
 
-  const handleTogglePushToTalk = () => {
-    if (isListening && recognitionRef.current) {
-      recognitionRef.current.stop();
+  const stopServerRecording = () => {
+    if (recordingTimerRef.current !== null) {
+      window.clearTimeout(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+  };
+
+  const startServerRecording = async () => {
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setServerAsrUnavailable(true);
+      setSpeechStatus("Microphone access was blocked — allow it, use browser speech recognition, or type.");
+      return;
+    }
+
+    const recorder = new MediaRecorder(stream);
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
+    };
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((track) => track.stop());
+      recorderRef.current = null;
       setIsListening(false);
+      setSpeechStatus("Transcribing on the server...");
+      try {
+        const wav = await recordingToWav(new Blob(chunks, { type: recorder.mimeType }));
+        const result = await transcribeOnServer(wav);
+        if (result.transcriber !== "google") {
+          setServerAsrUnavailable(true);
+          setSpeechStatus(
+            "Server speech-to-text isn't set up. Tap Push to Talk again to use the browser's speech recognition, or type."
+          );
+          return;
+        }
+        setUtterance(result.utterance);
+        const confidence =
+          result.confidence === null ? "" : ` · confidence ${Math.round(result.confidence * 100)}%`;
+        setSpeechStatus(`Transcribed (Google${confidence}): "${result.utterance}"`);
+        await handleExtract(result.utterance, "spoken");
+      } catch (err) {
+        const reason = err instanceof BackendError ? err.message : "the recording could not be processed";
+        setSpeechStatus(`Speech-to-text failed (${reason}) — re-record or type the observation.`);
+      }
+    };
+
+    recorderRef.current = recorder;
+    recorder.start();
+    setIsListening(true);
+    setSpeechStatus(`Recording — tap Stop when done (max ${MAX_RECORDING_SECONDS}s).`);
+    recordingTimerRef.current = window.setTimeout(stopServerRecording, MAX_RECORDING_SECONDS * 1000);
+  };
+
+  const handleTogglePushToTalk = () => {
+    if (isListening) {
+      if (recorderRef.current) {
+        stopServerRecording();
+      } else {
+        recognitionRef.current?.stop();
+        setIsListening(false);
+      }
+      return;
+    }
+
+    const canRecord = typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+    if (!isOffline && !serverAsrUnavailable && canRecord) {
+      void startServerRecording();
       return;
     }
 
@@ -160,7 +281,7 @@ export function VisitFlow({
     rec.onresult = (event) => {
       const transcript = event.results[0]?.[0]?.transcript ?? "";
       setUtterance(transcript);
-      handleExtract(transcript, "spoken");
+      void handleExtract(transcript, "spoken");
       setSpeechStatus(`Captured (${speechLang}): "${transcript}"`);
     };
     rec.onerror = (err) => {
@@ -760,16 +881,21 @@ export function VisitFlow({
 
             <button
               type="button"
-              disabled={!identityConfirmed || !utterance.trim()}
-              onClick={() => handleExtract(utterance, "typed")}
+              disabled={!identityConfirmed || !utterance.trim() || isExtracting}
+              onClick={() => void handleExtract(utterance, "typed")}
               className="min-h-[52px] rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white disabled:bg-slate-300"
             >
-              Extract Fields
+              {isExtracting ? "Extracting..." : "Extract Fields"}
             </button>
           </div>
 
           {speechStatus && (
             <p className="text-xs font-medium text-teal-800">{speechStatus}</p>
+          )}
+          {extractNotice && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">
+              {extractNotice}
+            </p>
           )}
 
           {/* 3 Sample Utterance Chips for Judges */}
@@ -782,10 +908,10 @@ export function VisitFlow({
                 <button
                   key={sample.label}
                   type="button"
-                  disabled={!identityConfirmed}
+                  disabled={!identityConfirmed || isExtracting}
                   onClick={() => {
                     setUtterance(sample.text);
-                    handleExtract(sample.text, "spoken");
+                    void handleExtract(sample.text, "spoken");
                   }}
                   className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 hover:bg-teal-100 disabled:opacity-50"
                 >
@@ -825,6 +951,11 @@ export function VisitFlow({
                         ? "Ready to Submit"
                         : "Needs Review"}
                     </span>
+                    {draft.extractor && (
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                        {EXTRACTOR_LABELS[draft.extractor]}
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -907,6 +1038,11 @@ export function VisitFlow({
                     >
                       {obs.source === "edited" ? "Edited" : obs.source}
                     </span>
+                    {obs.evidence && obs.source !== "edited" && (
+                      <span className="basis-full text-xs text-slate-600">
+                        Heard: <span className="italic">&ldquo;{obs.evidence}&rdquo;</span>
+                      </span>
+                    )}
                   </div>
 
                   <button
@@ -1017,6 +1153,35 @@ export function VisitFlow({
                       : `${checklistStatus.missingRequiredFields.length} required missing`}
                   </span>
                 </div>
+
+                {checklistStatus.cbacAssessment && (
+                  <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-700 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900">
+                        CBAC Part A Score: {checklistStatus.cbacAssessment.partAScore}/
+                        {checklistStatus.cbacAssessment.partAMaxScore}
+                        {checklistStatus.cbacAssessment.scoreComplete ? "" : " (partial)"}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          checklistStatus.cbacAssessment.referralRecommended
+                            ? "bg-amber-100 text-amber-900"
+                            : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {checklistStatus.cbacAssessment.referralRecommended
+                          ? "Protocol Screening Referral Triggered (Simulation)"
+                          : "Routine Follow-up"}
+                      </span>
+                    </div>
+                    {checklistStatus.cbacAssessment.partBReferralTriggers.length > 0 && (
+                      <div className="text-[11px] text-amber-900">
+                        Part B triggers:{" "}
+                        {checklistStatus.cbacAssessment.partBReferralTriggers.join(", ")}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <div className="text-[11px] font-bold uppercase text-slate-600">

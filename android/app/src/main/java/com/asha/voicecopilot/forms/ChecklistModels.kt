@@ -15,7 +15,12 @@ data class ChecklistFieldSpec(
     val required: Boolean,
     val allowNotAssessed: Boolean,
     val critical: Boolean,
-    val allowedValues: List<String>? = null
+    val allowedValues: List<String>? = null,
+    val cbacSection: String? = null,
+    val nhmReference: String? = null,
+    val applicability: String? = null,
+    val referralTrigger: List<String>? = null,
+    val scoring: Map<String, Int>? = null
 )
 
 data class ChecklistTemplate(
@@ -33,6 +38,17 @@ data class ChecklistEntry(
     val source: String = "manual"
 )
 
+data class CbacAssessmentSummary(
+    val partAScore: Int,
+    val partAMaxScore: Int = 10,
+    val highRiskThreshold: Int = 4,
+    val highRiskFlagged: Boolean,
+    val scoreComplete: Boolean,
+    val missingForScoring: List<String>,
+    val partBReferralTriggers: List<String>,
+    val referralRecommended: Boolean
+)
+
 data class ChecklistValidationResult(
     val programme: String,
     val schemaVersion: String = "1.0",
@@ -41,5 +57,6 @@ data class ChecklistValidationResult(
     val unconfirmedCriticalFields: List<String>,
     val invalidFields: List<String>,
     val notAssessedFields: List<String>,
-    val unknownFields: List<String>
+    val unknownFields: List<String>,
+    val cbacAssessment: CbacAssessmentSummary? = null
 )

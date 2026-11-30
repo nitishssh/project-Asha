@@ -1,6 +1,8 @@
 """Observation extraction."""
 
+import logging
 import re
+from functools import lru_cache
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,8 +11,10 @@ from typing import Annotated
 
 from ..assignments import assigned_patient
 from ..auth import Worker, current_worker, require_scope
+from ..services.claude_extractor import ClaudeExtractor, ExtractionUnavailable, claude_configured
 
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["extraction"])
 
 Programme = Literal["newborn", "ncd"]
@@ -32,37 +36,84 @@ class ExtractionDraft(BaseModel):
     programme: Programme
     patient_reference: str
     original_utterance: str
+    extractor: Literal["claude", "rules", "rules_fallback"] = "rules"
+    fallback_reason: str | None = None
     fields: dict[str, str | None]
+    evidence: dict[str, str] = Field(default_factory=dict)
     missing_required_fields: list[str]
     needs_confirmation: list[str]
 
 
-def extract_measurement(programme: Programme, text: str) -> tuple[str, str | None]:
+def extract_measurement(programme: Programme, text: str) -> dict[str, str | None]:
+    """Regex fallback. Returns the same form field names the Claude path uses."""
     if programme == "newborn":
         weights = {weight for weight in WEIGHT.findall(text) if float(weight) > 0}
-        return "weight", f"{next(iter(weights))} kg" if len(weights) == 1 else None
+        return {"weight": next(iter(weights)) if len(weights) == 1 else None}
 
     readings = BP.findall(text)
     values = {(systolic, diastolic) for systolic, diastolic, _ in readings}
     if len(values) != 1 or not any(unit for _, _, unit in readings):
-        return "bp", None
+        return {"BP_systolic": None, "BP_diastolic": None}
     systolic, diastolic = next(iter(values))
-    return "bp", f"{systolic}/{diastolic} mmHg"
+    return {"BP_systolic": systolic, "BP_diastolic": diastolic}
+
+
+@lru_cache(maxsize=1)
+def _claude_extractor() -> ClaudeExtractor:
+    return ClaudeExtractor()
+
+
+def get_extractor() -> ClaudeExtractor | None:
+    """Claude when credentials are configured, otherwise the offline regex rules."""
+    if not claude_configured():
+        return None
+    try:
+        return _claude_extractor()
+    except Exception as exc:  # e.g. ASHA_EXTRACTOR=claude with no usable credentials
+        logger.error("Claude client could not start; using regex rules: %s", exc)
+        return None
+
+
+def rules_draft(request: ExtractionRequest, programme: Programme, patient_reference: str) -> ExtractionDraft:
+    fields = extract_measurement(programme, request.utterance)
+    return ExtractionDraft(
+        programme=programme,
+        patient_reference=patient_reference,
+        original_utterance=request.utterance,
+        fields=fields,
+        missing_required_fields=[name for name, value in fields.items() if value is None],
+        needs_confirmation=list(fields),
+    )
 
 
 @router.post("/extract", response_model=ExtractionDraft)
-def extract(request: ExtractionRequest, worker: Worker = Depends(current_worker)) -> ExtractionDraft:
+def extract(
+    request: ExtractionRequest,
+    worker: Worker = Depends(current_worker),
+    extractor: ClaudeExtractor | None = Depends(get_extractor),
+) -> ExtractionDraft:
     require_scope(worker, "visit:draft")
     assignment = assigned_patient(request.patient_reference, worker)
     if assignment.programme != request.programme:
         raise HTTPException(422, "Programme does not match assignment")
 
-    field, value = extract_measurement(request.programme, request.utterance)
+    if extractor is None:
+        return rules_draft(request, assignment.programme, assignment.patient_reference)
+
+    try:
+        result = extractor.extract(assignment.programme, request.utterance)
+    except ExtractionUnavailable as exc:
+        logger.warning("Claude extraction unavailable (%s); using regex rules", exc)
+        draft = rules_draft(request, assignment.programme, assignment.patient_reference)
+        return draft.model_copy(update={"extractor": "rules_fallback", "fallback_reason": str(exc)})
+
     return ExtractionDraft(
+        extractor="claude",
         programme=assignment.programme,
         patient_reference=assignment.patient_reference,
         original_utterance=request.utterance,
-        fields={field: value},
-        missing_required_fields=[field] if value is None else [],
-        needs_confirmation=[field],
+        fields=result.fields,
+        evidence=result.evidence,
+        missing_required_fields=result.missing_required_fields,
+        needs_confirmation=result.needs_confirmation,
     )

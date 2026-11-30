@@ -2,12 +2,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.routers.extraction import get_extractor
 
 
 @pytest.fixture
 def client():
+    # These cases cover the offline regex rules, even when a Claude key is set.
+    app.dependency_overrides[get_extractor] = lambda: None
     with TestClient(app) as test_client:
         yield test_client
+    app.dependency_overrides.pop(get_extractor, None)
 
 
 @pytest.fixture
@@ -18,24 +22,41 @@ def rural_headers(client):
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-@pytest.mark.parametrize("programme, reference, note, field, expected", [
-    ("newborn", "SYN-NB-001", "കുഞ്ഞിന്റെ ഭാരം 3.2 kg ആണ്", "weight", "3.2 kg"),
-    ("ncd", "SYN-NCD-002", "ഇന്നത്തെ BP 120/80 mmHg ആണ്", "bp", "120/80 mmHg"),
-    ("ncd", "SYN-NCD-002", "BP 120/80 mmHg അല്ല, 140/90 mmHg ആണ്", "bp", None),
-    ("ncd", "SYN-NCD-002", "ഇന്നത്തെ BP 120/80 ആണ്", "bp", None),
-    ("newborn", "SYN-NB-001", "കുഞ്ഞിന്റെ ഭാരം 3.2 ആണ്", "weight", None),
+BP_EMPTY = {"BP_systolic": None, "BP_diastolic": None}
+
+
+@pytest.mark.parametrize("programme, reference, note, expected", [
+    ("newborn", "SYN-NB-001", "കുഞ്ഞിന്റെ ഭാരം 3.2 kg ആണ്", {"weight": "3.2"}),
+    ("ncd", "SYN-NCD-002", "ഇന്നത്തെ BP 120/80 mmHg ആണ്", {"BP_systolic": "120", "BP_diastolic": "80"}),
+    ("ncd", "SYN-NCD-002", "BP 120/80 mmHg അല്ല, 140/90 mmHg ആണ്", BP_EMPTY),
+    ("ncd", "SYN-NCD-002", "ഇന്നത്തെ BP 120/80 ആണ്", BP_EMPTY),
+    ("newborn", "SYN-NB-001", "കുഞ്ഞിന്റെ ഭാരം 3.2 ആണ്", {"weight": None}),
 ])
-def test_measurement_drafts(client, rural_headers, programme, reference, note, field, expected):
+def test_measurement_drafts(client, rural_headers, programme, reference, note, expected):
     response = client.post("/api/v1/extract", headers=rural_headers, json={
         "programme": programme, "patient_reference": reference, "utterance": note,
     })
     assert response.status_code == 200
     body = response.json()
-    assert body["fields"] == {field: expected}
-    assert body["needs_confirmation"] == [field]
-    assert body["missing_required_fields"] == ([field] if expected is None else [])
+    assert body["fields"] == expected
+    assert body["needs_confirmation"] == list(expected)
+    assert body["missing_required_fields"] == [k for k, v in expected.items() if v is None]
     assert body["simulation_only"]
     assert body["schema_version"] == "1.0"
+    assert body["extractor"] == "rules"
+
+
+@pytest.mark.parametrize("reference, programme, status", [
+    ("A001", "newborn", 200),   # demo rural caseload from households.json
+    ("A002", "ncd", 200),
+    ("A002", "newborn", 422),   # wrong programme for the patient
+    ("U001", "newborn", 404),   # urban patient, rural worker
+])
+def test_demo_caseload_is_assigned(client, rural_headers, reference, programme, status):
+    response = client.post("/api/v1/extract", headers=rural_headers, json={
+        "programme": programme, "patient_reference": reference, "utterance": "3.2 kg",
+    })
+    assert response.status_code == status
 
 
 def test_extraction_checks_worker_assignment_and_programme(client, rural_headers):
