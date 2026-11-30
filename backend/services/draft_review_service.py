@@ -98,7 +98,7 @@ class DraftReviewService:
         )
         return missing_required, unconfirmed_critical, review_status
 
-    def create_draft(self, req: CreateDraftReviewRequest) -> DraftReviewResponse:
+    def create_draft(self, req: CreateDraftReviewRequest, worker_id: str) -> DraftReviewResponse:
         expected_specs = self._load_expected_fields(req.programme)
         obs_by_field = {
             str(obs.get("field")): obs
@@ -152,7 +152,7 @@ class DraftReviewService:
         missing_req, unconf_crit, review_status = self._recompute_status(fields)
         draft = DraftReviewResponse(
             draft_id=f"drf-{uuid4().hex[:8]}",
-            worker_id=req.worker_id,
+            worker_id=worker_id,
             patient_reference=req.patient_reference,
             programme=req.programme,
             utterance_excerpt=req.utterance_excerpt,
@@ -179,7 +179,7 @@ class DraftReviewService:
         return draft
 
     def edit_or_confirm_field(
-        self, draft_id: str, req: EditDraftFieldRequest
+        self, draft_id: str, req: EditDraftFieldRequest, worker_id: str
     ) -> DraftReviewResponse:
         draft = self.get_draft(draft_id)
         if draft.submitted_at is not None:
@@ -230,7 +230,7 @@ class DraftReviewService:
                     "field": req.field,
                     "previous_value": current.value,
                     "new_value": None,
-                    "edited_by": req.worker_id,
+                    "edited_by": worker_id,
                     "edited_at_utc": now_utc,
                 }
             )
@@ -250,7 +250,7 @@ class DraftReviewService:
                         "field": req.field,
                         "previous_value": current.value,
                         "new_value": new_val,
-                        "edited_by": req.worker_id,
+                        "edited_by": worker_id,
                         "edited_at_utc": now_utc,
                     }
                 )
@@ -258,7 +258,7 @@ class DraftReviewService:
             if req.confirm:
                 needs_conf = False
                 confirmed_at = now_utc
-                confirmed_by = req.worker_id
+                confirmed_by = worker_id
             elif value_changed and current.critical:
                 needs_conf = True
                 confirmed_at = None

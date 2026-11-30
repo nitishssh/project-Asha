@@ -21,7 +21,6 @@ class DraftFieldItem(BaseModel):
 
 
 class CreateDraftReviewRequest(BaseModel):
-    worker_id: str
     patient_reference: str
     programme: Literal["ssbsk", "ncd"]
     utterance_excerpt: str
@@ -30,7 +29,6 @@ class CreateDraftReviewRequest(BaseModel):
 
 
 class EditDraftFieldRequest(BaseModel):
-    worker_id: str
     field: str
     value: str | None = None
     unit: str | None = None

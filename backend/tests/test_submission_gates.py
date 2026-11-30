@@ -39,7 +39,7 @@ def rural(client):
     return login(client, "rural")
 
 
-def create_draft(client, values=None, patient="A001", worker="demo_rural_1", needs_confirmation=None):
+def create_draft(client, headers, values=None, patient="A001", needs_confirmation=None):
     values = COMPLETE_NEWBORN_VISIT if values is None else values
     needs_confirmation = needs_confirmation or {}
     observations = [
@@ -51,8 +51,7 @@ def create_draft(client, values=None, patient="A001", worker="demo_rural_1", nee
         }
         for name, value in values.items()
     ]
-    response = client.post("/api/v1/drafts/review", json={
-        "worker_id": worker,
+    response = client.post("/api/v1/drafts/review", headers=headers, json={
         "patient_reference": patient,
         "programme": "ssbsk",
         "utterance_excerpt": "കുഞ്ഞിന്റെ ഭാരം 2.8 kg",
@@ -62,10 +61,10 @@ def create_draft(client, values=None, patient="A001", worker="demo_rural_1", nee
     return response.json()["draft_id"]
 
 
-def confirm(client, draft_id, *fields, worker="demo_rural_1"):
+def confirm(client, headers, draft_id, *fields):
     for field in fields:
-        response = client.patch(f"/api/v1/drafts/{draft_id}/fields", json={
-            "worker_id": worker, "field": field, "confirm": True,
+        response = client.patch(f"/api/v1/drafts/{draft_id}/fields", headers=headers, json={
+            "field": field, "confirm": True,
         })
         assert response.status_code == 200
 
@@ -83,8 +82,8 @@ def failures(response):
 
 
 def test_confirmed_complete_visit_is_submitted_as_simulation_only(client, rural):
-    draft_id = create_draft(client)
-    confirm(client, draft_id, "weight", "date_of_visit")
+    draft_id = create_draft(client, rural)
+    confirm(client, rural, draft_id, "weight", "date_of_visit")
 
     response = submit(client, rural, draft_id)
 
@@ -97,18 +96,18 @@ def test_confirmed_complete_visit_is_submitted_as_simulation_only(client, rural)
     assert body["receipt"]["connector"] == "mock_ssbsk_anm"
     assert body["submitted_by"] == "worker-rural-001"
 
-    draft = client.get(f"/api/v1/drafts/{draft_id}").json()
+    draft = client.get(f"/api/v1/drafts/{draft_id}", headers=rural).json()
     assert draft["submitted_at"] == body["submitted_at"]
 
 
 def test_submitted_draft_is_locked(client, rural):
-    draft_id = create_draft(client)
-    confirm(client, draft_id, "weight", "date_of_visit")
+    draft_id = create_draft(client, rural)
+    confirm(client, rural, draft_id, "weight", "date_of_visit")
     first = submit(client, rural, draft_id).json()
 
     again = submit(client, rural, draft_id)
-    edit = client.patch(f"/api/v1/drafts/{draft_id}/fields", json={
-        "worker_id": "demo_rural_1", "field": "weight", "value": "3.4",
+    edit = client.patch(f"/api/v1/drafts/{draft_id}/fields", headers=rural, json={
+        "field": "weight", "value": "3.4",
     })
 
     assert again.status_code == 409
@@ -118,15 +117,15 @@ def test_submitted_draft_is_locked(client, rural):
 
 
 def test_unconfirmed_critical_fields_block_submission(client, rural):
-    draft_id = create_draft(client)
-    confirm(client, draft_id, "date_of_visit")
+    draft_id = create_draft(client, rural)
+    confirm(client, rural, draft_id, "date_of_visit")
 
     assert failures(submit(client, rural, draft_id)) == {("unconfirmed_field", "weight")}
 
 
 def test_critical_field_needs_confirmed_at_even_when_not_flagged(client, rural):
     # A client can send needs_confirmation=false; confirmed_at is what counts (#31).
-    draft_id = create_draft(client, needs_confirmation={"weight": False, "date_of_visit": False})
+    draft_id = create_draft(client, rural, needs_confirmation={"weight": False, "date_of_visit": False})
 
     assert failures(submit(client, rural, draft_id)) == {
         ("unconfirmed_field", "weight"),
@@ -135,10 +134,10 @@ def test_critical_field_needs_confirmed_at_even_when_not_flagged(client, rural):
 
 
 def test_editing_a_confirmed_critical_value_needs_reconfirmation(client, rural):
-    draft_id = create_draft(client)
-    confirm(client, draft_id, "weight", "date_of_visit")
-    client.patch(f"/api/v1/drafts/{draft_id}/fields", json={
-        "worker_id": "demo_rural_1", "field": "weight", "value": "2.4",
+    draft_id = create_draft(client, rural)
+    confirm(client, rural, draft_id, "weight", "date_of_visit")
+    client.patch(f"/api/v1/drafts/{draft_id}/fields", headers=rural, json={
+        "field": "weight", "value": "2.4",
     })
 
     assert failures(submit(client, rural, draft_id)) == {("unconfirmed_field", "weight")}
@@ -147,8 +146,8 @@ def test_editing_a_confirmed_critical_value_needs_reconfirmation(client, rural):
 def test_missing_invalid_and_not_assessed_fields_block_submission(client, rural):
     values = {**COMPLETE_NEWBORN_VISIT, "weight": "not_assessed", "feeding_difficulty": "maybe"}
     del values["temperature"]
-    draft_id = create_draft(client, values)
-    confirm(client, draft_id, "date_of_visit")
+    draft_id = create_draft(client, rural, values)
+    confirm(client, rural, draft_id, "date_of_visit")
 
     assert failures(submit(client, rural, draft_id)) == {
         ("required_field_missing", "temperature"),
@@ -163,14 +162,14 @@ def test_missing_invalid_and_not_assessed_fields_block_submission(client, rural)
     {"patient_name": "Baby of Anitha K.", "household_id": "H004"},  # mismatch
 ])
 def test_identity_must_be_verified_on_the_server(client, rural, identifiers):
-    draft_id = create_draft(client)
-    confirm(client, draft_id, "weight", "date_of_visit")
+    draft_id = create_draft(client, rural)
+    confirm(client, rural, draft_id, "weight", "date_of_visit")
 
     assert failures(submit(client, rural, draft_id, identifiers)) == {("identity_not_verified", None)}
 
 
 def test_all_failures_are_reported_together(client, rural):
-    draft_id = create_draft(client, {"weight": "2.8"})
+    draft_id = create_draft(client, rural, {"weight": "2.8"})
 
     blocked = failures(submit(client, rural, draft_id, {}))
 
@@ -179,31 +178,63 @@ def test_all_failures_are_reported_together(client, rural):
     assert ("required_field_missing", "date_of_visit") in blocked
 
 
-def test_submission_requires_login(client):
-    draft_id = create_draft(client)
+def test_submission_requires_login(client, rural):
+    draft_id = create_draft(client, rural)
 
     assert submit(client, {}, draft_id).status_code == 401
 
 
-def test_workers_cannot_submit_each_others_drafts(client):
-    draft_id = create_draft(client)
-    confirm(client, draft_id, "weight", "date_of_visit")
+def test_workers_cannot_read_edit_or_submit_each_others_drafts(client, rural):
+    draft_id = create_draft(client, rural)
+    urban = login(client, "urban")
 
-    response = submit(client, login(client, "urban"), draft_id)
+    responses = [
+        client.get(f"/api/v1/drafts/{draft_id}", headers=urban),
+        client.patch(f"/api/v1/drafts/{draft_id}/fields", headers=urban,
+                     json={"field": "weight", "confirm": True}),
+        submit(client, urban, draft_id),
+    ]
 
-    assert response.status_code == 403
-    assert response.json()["detail"]["error"] == "draft_not_owned"
+    for response in responses:
+        assert response.status_code == 403
+        assert response.json()["detail"]["error"] == "draft_not_owned"
 
 
-def test_patient_outside_the_caseload_is_rejected(client, rural):
-    # U001 belongs to the urban ASHA, even though this draft claims the rural one.
-    draft_id = create_draft(client, patient="U001")
-    confirm(client, draft_id, "weight", "date_of_visit")
+def test_draft_endpoints_require_login(client, rural):
+    draft_id = create_draft(client, rural)
 
-    response = submit(client, rural, draft_id, {"patient_name": "x", "household_id": "y"})
+    assert client.post("/api/v1/drafts/review", json={
+        "patient_reference": "A001", "programme": "ssbsk", "utterance_excerpt": "x",
+    }).status_code == 401
+    assert client.get(f"/api/v1/drafts/{draft_id}").status_code == 401
+    assert client.patch(f"/api/v1/drafts/{draft_id}/fields",
+                        json={"field": "weight", "confirm": True}).status_code == 401
 
-    assert response.status_code == 403
-    assert response.json()["detail"]["error"] == "cross_persona_access_denied"
+
+def test_confirmation_is_recorded_against_the_logged_in_worker(client, rural):
+    draft_id = create_draft(client, rural)
+    # A worker_id in the body is ignored; the token decides who confirmed.
+    client.patch(f"/api/v1/drafts/{draft_id}/fields", headers=rural, json={
+        "worker_id": "demo_urban_1", "field": "weight", "confirm": True,
+    })
+
+    weight = next(f for f in client.get(f"/api/v1/drafts/{draft_id}", headers=rural).json()["fields"]
+                  if f["field"] == "weight")
+    assert weight["confirmed_by"] == "demo_rural_1"
+    assert weight["confirmed_at"] is not None
+
+
+@pytest.mark.parametrize("patient, programme, status, error", [
+    ("U001", "ssbsk", 403, "cross_persona_access_denied"),  # the urban ASHA's patient
+    ("A002", "ssbsk", 422, "programme_mismatch"),           # A002 is an NCD patient
+])
+def test_drafts_only_for_own_caseload_and_programme(client, rural, patient, programme, status, error):
+    response = client.post("/api/v1/drafts/review", headers=rural, json={
+        "patient_reference": patient, "programme": programme, "utterance_excerpt": "x",
+    })
+
+    assert response.status_code == status
+    assert response.json()["detail"]["error"] == error
 
 
 def test_receipts_that_read_as_real_submissions_are_rejected():

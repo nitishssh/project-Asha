@@ -26,46 +26,86 @@ CONNECTORS = {"ncd": MockConnector.shaili_ncd, "ssbsk": MockConnector.ssbsk_anm}
 router = APIRouter(prefix="/drafts", tags=["drafts"])
 
 
+def _blocked(status_code: int, error: str, detail: str, fix: str, recovery: str, **extra) -> HTTPException:
+    return HTTPException(
+        status_code=status_code,
+        detail={"error": error, "detail": detail, "fix": fix, "recovery": recovery, **extra},
+    )
+
+
 @lru_cache(maxsize=1)
 def get_draft_review_service() -> DraftReviewService:
     return DraftReviewService()
 
 
+def persona_id(worker: Worker) -> str:
+    """The caseload persona (households.json assigned_to) for a logged-in worker."""
+    return f"demo_{worker.persona}_1"
+
+
+def owned_draft(draft_id: str, worker: Worker, drafts: DraftReviewService) -> DraftReviewResponse:
+    draft = drafts.get_draft(draft_id)
+    if draft.worker_id != persona_id(worker):
+        raise _blocked(
+            status.HTTP_403_FORBIDDEN, "draft_not_owned",
+            f"Draft '{draft_id}' belongs to another worker.",
+            "Open only drafts you created.", "open_own_draft",
+        )
+    return draft
+
+
 @router.post("/review", response_model=DraftReviewResponse)
 def create_review_draft(
     req: CreateDraftReviewRequest,
+    worker: Worker = Depends(current_worker),
     service: DraftReviewService = Depends(get_draft_review_service),
+    identities: PatientIdentityService = Depends(get_patient_identity_service),
 ) -> DraftReviewResponse:
-    return service.create_draft(req)
+    require_scope(worker, "visit:draft")
+    patient = next(
+        (p for p in identities.list_assigned(persona_id(worker)) if p.patient_ref == req.patient_reference),
+        None,
+    )
+    if patient is None:
+        raise _blocked(
+            status.HTTP_403_FORBIDDEN, "cross_persona_access_denied",
+            f"Patient '{req.patient_reference}' is not in your assigned caseload.",
+            "Select a patient from your day plan.", "use_assigned_persona_caseload",
+        )
+    if patient.programme != req.programme:
+        raise _blocked(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "programme_mismatch",
+            f"Patient '{req.patient_reference}' is enrolled in '{patient.programme}', not '{req.programme}'.",
+            "Use the programme shown on the day plan.", "select_assigned_programme",
+        )
+    return service.create_draft(req, persona_id(worker))
 
 
 @router.get("/{draft_id}", response_model=DraftReviewResponse)
 def get_review_draft(
     draft_id: str,
+    worker: Worker = Depends(current_worker),
     service: DraftReviewService = Depends(get_draft_review_service),
 ) -> DraftReviewResponse:
-    return service.get_draft(draft_id)
+    return owned_draft(draft_id, worker, service)
 
 
 @router.patch("/{draft_id}/fields", response_model=DraftReviewResponse)
 def edit_or_confirm_draft_field(
     draft_id: str,
     req: EditDraftFieldRequest,
+    worker: Worker = Depends(current_worker),
     service: DraftReviewService = Depends(get_draft_review_service),
 ) -> DraftReviewResponse:
-    return service.edit_or_confirm_field(draft_id, req)
+    """Edits and confirmations are recorded against the logged-in worker (confirmed_by, edited_by)."""
+    require_scope(worker, "visit:draft")
+    owned_draft(draft_id, worker, service)
+    return service.edit_or_confirm_field(draft_id, req, persona_id(worker))
 
 
 @lru_cache(maxsize=1)
 def get_form_template_service() -> FormTemplateService:
     return FormTemplateService()
-
-
-def _blocked(status_code: int, error: str, detail: str, fix: str, recovery: str, **extra) -> HTTPException:
-    return HTTPException(
-        status_code=status_code,
-        detail={"error": error, "detail": detail, "fix": fix, "recovery": recovery, **extra},
-    )
 
 
 @router.post("/{draft_id}/submit", response_model=SubmissionResponse)
@@ -79,15 +119,7 @@ def submit_draft(
 ) -> SubmissionResponse:
     """Run every safety gate on the server, then hand the record to the simulated connector."""
     require_scope(worker, "visit:draft")
-    draft = drafts.get_draft(draft_id)
-
-    persona_id = f"demo_{worker.persona}_1"
-    if draft.worker_id != persona_id:
-        raise _blocked(
-            status.HTTP_403_FORBIDDEN, "draft_not_owned",
-            f"Draft '{draft_id}' belongs to another worker.",
-            "Submit only drafts you created.", "open_own_draft",
-        )
+    draft = owned_draft(draft_id, worker, drafts)
 
     previous = drafts.get_submission(draft_id)
     if previous is not None:
@@ -100,7 +132,7 @@ def submit_draft(
 
     # Raises 404/403 when the patient is unknown or outside this worker's caseload.
     identity = identities.verify_identity(IdentityVerificationRequest(
-        persona_id=persona_id,
+        persona_id=persona_id(worker),
         patient_ref=draft.patient_reference,
         provided_identifiers=req.provided_identifiers,
     ))
