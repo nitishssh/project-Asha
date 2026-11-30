@@ -92,7 +92,7 @@ class DraftReviewActivity : Activity() {
             setPadding(0, dp(24), 0, dp(12))
         })
         content.addView(TextView(this).apply {
-            text = "Hold to talk"
+            text = "Load demo visit"
             gravity = android.view.Gravity.CENTER
             textSize = 20f
             setTextColor(Color.rgb(7, 22, 31))
@@ -101,7 +101,7 @@ class DraftReviewActivity : Activity() {
             setOnClickListener { openSample("ncd") }
         })
         content.addView(TextView(this).apply {
-            text = "Tap to load a demo visit and review extracted fields"
+            text = "Loads a synthetic visit for review"
             gravity = android.view.Gravity.CENTER
             textSize = 13f
             setTextColor(Color.rgb(166, 185, 192))
