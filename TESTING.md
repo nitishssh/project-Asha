@@ -3,9 +3,13 @@
 Run the full backend test suite from the repository root:
 
 ```sh
-python -m pip install -r backend/requirements.txt -r backend/requirements-schema-test.txt
+python -m pip install -r backend/requirements.txt -r backend/requirements-schema-test.txt \
+  -r backend/requirements-postgres.txt -r backend/requirements-whisper.txt
 python -m pytest -q backend/tests
 ```
+
+The optional storage and Whisper requirements are needed because the suite
+also tests those providers.
 
 Backend CI runs this suite on pull requests, merge queues, and pushes to
 `main`.

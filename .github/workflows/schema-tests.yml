@@ -21,7 +21,15 @@ jobs:
           cache-dependency-path: |
             backend/requirements.txt
             backend/requirements-schema-test.txt
-      - run: python -m pip install -r backend/requirements.txt -r backend/requirements-schema-test.txt
+            backend/requirements-postgres.txt
+            backend/requirements-whisper.txt
+      # The suite also covers the optional storage (SQLAlchemy) and Whisper ASR stacks.
+      - run: >-
+          python -m pip install
+          -r backend/requirements.txt
+          -r backend/requirements-schema-test.txt
+          -r backend/requirements-postgres.txt
+          -r backend/requirements-whisper.txt
       - run: python -m pytest -q backend/tests
 
   pwa:
