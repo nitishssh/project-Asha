@@ -24,7 +24,8 @@ data class VoiceCaptureUiState(
     val preservedVisitFields: Map<String, String> = emptyMap(),
     val fallbackBannerMessage: String? = null,
     val lastUtterance: String? = null,
-    val inputSource: String = "spoken"
+    val inputSource: String = "spoken",
+    val isTranscribing: Boolean = false
 )
 
 object VoiceNetworkTimeouts {
