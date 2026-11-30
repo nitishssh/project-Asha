@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
 
-const BACKEND_URL = "http://127.0.0.1:8080";
+import { BACKEND_URL } from "../lib/backendClient";
 
 interface TaskStatusData {
   simulation_only: boolean;

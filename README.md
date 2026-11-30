@@ -36,7 +36,22 @@ Android (push-to-talk) → AudioRecord (LINEAR16 WAV)
 
 ## Getting started (hackathon)
 
-From the repository root, with Python 3.12:
+From the repository root, run `docker compose up --build` and open
+[the ASHA Voice Copilot demo](http://localhost:3000). The same port serves the
+web app and its API. No API keys or `.env` file are required. Choose a synthetic
+ASHA persona and start an assigned visit. The default uses local extraction
+rules. If browser speech recognition is unavailable, type the observation.
+Optional port and extraction settings are documented in [.env.example](.env.example).
+
+A prebuilt image is published to GitHub Packages on every push to `main`. The
+package is private like the repository, so log in to `ghcr.io` with a token that
+has `read:packages` first:
+
+```sh
+docker run --rm -p 3000:3000 ghcr.io/nitishssh/project-asha:latest
+```
+
+For backend-only development with Python 3.12:
 
 ```sh
 python -m venv .venv
